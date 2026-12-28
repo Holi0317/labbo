@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { digestFromShaOutput } from "../../checksum.ts";
+import type { SshProfile } from "./profiles.ts";
 import {
-  buildRunnerRequest,
-  parseRunnerTrailer,
-  RUNNER_VERSION,
   runnerBytes,
   runnerDigestCheck,
   runnerInstallCommands,
@@ -11,9 +9,13 @@ import {
   runnerSha256,
   runnerStagingPath,
   shlexQuote,
+} from "./runner-install.ts";
+import {
+  buildRunnerRequest,
+  parseRunnerTrailer,
+  RUNNER_VERSION,
 } from "./runner.ts";
 import { SshStepSchema } from "./step.ts";
-import type { SshProfile } from "./transport.ts";
 
 const PROFILE: SshProfile = {
   host: "athena",

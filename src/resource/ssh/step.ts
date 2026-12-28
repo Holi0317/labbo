@@ -73,3 +73,40 @@ export const SshStepSchema = z.strictObject({
 });
 export type SshStepInput = z.input<typeof SshStepSchema>;
 export type SshStepOutput = z.output<typeof SshStepSchema>;
+
+export interface RemoteRunResult {
+  stdout: string;
+  stderr: string;
+  exitCode: number | null;
+}
+
+class ExecFailure extends Error {
+  public readonly result: RemoteRunResult;
+
+  public constructor(message: string, result: RemoteRunResult) {
+    super(message);
+    this.name = "ExecFailure";
+    this.result = result;
+  }
+}
+
+/** Reject timeouts and signals, and any nonzero exit the caller did not allow. */
+export function assertOk(
+  command: string,
+  result: RemoteRunResult,
+  okExitCodes?: number[] | "any",
+): void {
+  if (result.exitCode === null) {
+    throw new Error(`exec did not complete (timeout/kill): ${command}`);
+  }
+  if (
+    result.exitCode !== 0 &&
+    okExitCodes !== "any" &&
+    !okExitCodes?.includes(result.exitCode)
+  ) {
+    throw new ExecFailure(
+      `command failed (exit ${result.exitCode})\nstderr: ${result.stderr.trim()}`,
+      result,
+    );
+  }
+}

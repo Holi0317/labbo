@@ -8,14 +8,16 @@ import {
 } from "../../secrets/store.ts";
 import { resolveSecretTemplate } from "../../template/render.ts";
 import {
-  assertOk,
+  sshProfileRegistry,
+  type SshProfile,
+  type SshProfileRegistry,
+} from "./profiles.ts";
+import { assertOk, SshStepSchema, type SshStepInput } from "./step.ts";
+import {
   nodeSshTransport,
   SshWriteFileOptionsSchema,
-  type SshProfile,
   type SshTransport,
 } from "./transport.ts";
-import { sshProfileRegistry, type SshProfileRegistry } from "./profiles.ts";
-import { SshStepSchema, type SshStepInput } from "./step.ts";
 
 /**
  * SSH transport model.
@@ -121,7 +123,7 @@ export function createSshModel(
     ctx: restate.ObjectContext | restate.ObjectSharedContext,
     name: string,
   ): Promise<SshProfile> => {
-    const profile = await ctx.run("resolve-profile", () => {
+    return await ctx.run("resolve-profile", () => {
       try {
         return registry.resolve(name);
       } catch (error) {
@@ -130,8 +132,83 @@ export function createSshModel(
         );
       }
     });
-    return profile;
   };
+
+  // Resolve, execute, and sanitize within the caller's single journaled run.
+  async function pipeExec(
+    profile: SshProfile,
+    args: z.output<typeof SshPipeArgsSchema>,
+  ) {
+    const input = args.stdin;
+    if ("text" in input && input.secretReferences === undefined) {
+      const text = await resolveSecretTemplate(input.text, {}, (ref) =>
+        secrets.resolve(ref),
+      );
+      return await transport.exec(profile, { ...args, stdin: text });
+    }
+
+    const resolved = new Set<string>();
+    const resolve = async (ref: string) => {
+      let value: string;
+      try {
+        value = await secrets.resolve(ref);
+      } catch {
+        throw new Error(`Unable to resolve SSH stdin secret (${ref})`);
+      }
+      if (value !== "") resolved.add(value);
+      return value;
+    };
+    let text: string;
+    if ("secretRef" in input) {
+      text = await resolve(input.secretRef);
+      if (input.stripNewlines) {
+        text = text.replace(/[\r\n]/g, "");
+        if (text !== "") resolved.add(text);
+      }
+    } else {
+      text = await resolveSecretTemplate(
+        input.text,
+        input.secretReferences ?? {},
+        resolve,
+      );
+    }
+
+    try {
+      const { exitCode, stdout } = await transport.exec(profile, {
+        ...args,
+        stdin: text,
+      });
+      if (exitCode !== 0) return { exitCode, stdout: "", stderr: "" };
+      // Keep only safe metadata; discard diagnostics and scrub verbatim echoes.
+      let safeOutput = stdout;
+      for (const value of resolved) {
+        safeOutput = safeOutput.replaceAll(value, "[redacted]");
+      }
+      return { exitCode, stdout: safeOutput, stderr: "" };
+    } catch {
+      throw new Error("Secret-bearing SSH command failed");
+    }
+  }
+
+  async function writeFile(
+    profile: SshProfile,
+    args: z.output<typeof SshWriteFileArgsSchema>,
+  ): Promise<void> {
+    const { path, content: template, secretReferences, ...options } = args;
+    const content = await resolveSecretTemplate(
+      template,
+      secretReferences ?? {},
+      (ref) => secrets.resolve(ref),
+    );
+    if (secretReferences === undefined) {
+      return await transport.writeFile(profile, path, content, options);
+    }
+    try {
+      await transport.writeFile(profile, path, content, options);
+    } catch {
+      throw new Error("Secret-bearing SSH file write failed");
+    }
+  }
 
   const ssh = defineModel({
     name: "Ssh",
@@ -188,58 +265,9 @@ export function createSshModel(
         args: SshPipeArgsSchema,
         handler: async ({ ctx, spec, args }): Promise<SshExecResult> => {
           const profile = await resolveProfile(ctx, spec.profile);
-          const result = await ctx.run("pipe-exec", async () => {
-            const input = args.stdin;
-            if ("text" in input && input.secretReferences === undefined) {
-              const text = await resolveSecretTemplate(input.text, {}, (ref) =>
-                secrets.resolve(ref),
-              );
-              return await transport.exec(profile, { ...args, stdin: text });
-            }
-
-            const resolved = new Set<string>();
-            const resolve = async (ref: string) => {
-              let value: string;
-              try {
-                value = await secrets.resolve(ref);
-              } catch {
-                throw new Error(`Unable to resolve SSH stdin secret (${ref})`);
-              }
-              if (value !== "") resolved.add(value);
-              return value;
-            };
-            let text: string;
-            if ("secretRef" in input) {
-              text = await resolve(input.secretRef);
-              if (input.stripNewlines) {
-                text = text.replace(/[\r\n]/g, "");
-                if (text !== "") resolved.add(text);
-              }
-            } else {
-              text = await resolveSecretTemplate(
-                input.text,
-                input.secretReferences ?? {},
-                resolve,
-              );
-            }
-
-            try {
-              const { exitCode, stdout } = await transport.exec(profile, {
-                ...args,
-                stdin: text,
-              });
-              if (exitCode !== 0) return { exitCode, stdout: "", stderr: "" };
-              // Secret-consuming commands must project only safe metadata on
-              // success. Discard diagnostics and scrub verbatim echoes here.
-              let safeOutput = stdout;
-              for (const value of resolved) {
-                safeOutput = safeOutput.replaceAll(value, "[redacted]");
-              }
-              return { exitCode, stdout: safeOutput, stderr: "" };
-            } catch {
-              throw new Error("Secret-bearing SSH command failed");
-            }
-          });
+          const result = await ctx.run("pipe-exec", () =>
+            pipeExec(profile, args),
+          );
           assertOk(args.run.argv?.[0] ?? "script", result, args.okExitCodes);
           return { host: profile.host, ...result };
         },
@@ -250,27 +278,7 @@ export function createSshModel(
         args: SshWriteFileArgsSchema,
         handler: async ({ ctx, spec, args }): Promise<void> => {
           const profile = await resolveProfile(ctx, spec.profile);
-          await ctx.run("write-file", async () => {
-            const {
-              path,
-              content: template,
-              secretReferences,
-              ...options
-            } = args;
-            const content = await resolveSecretTemplate(
-              template,
-              secretReferences ?? {},
-              (ref) => secrets.resolve(ref),
-            );
-            if (secretReferences === undefined) {
-              return await transport.writeFile(profile, path, content, options);
-            }
-            try {
-              await transport.writeFile(profile, path, content, options);
-            } catch {
-              throw new Error("Secret-bearing SSH file write failed");
-            }
-          });
+          await ctx.run("write-file", () => writeFile(profile, args));
         },
       },
     },

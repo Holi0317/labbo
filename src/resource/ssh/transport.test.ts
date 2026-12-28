@@ -14,13 +14,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { Server as SshServer, utils, type Connection } from "ssh2";
-import { RUNNER_SOURCE_PATH, RUNNER_VERSION, runnerSha256 } from "./runner.ts";
-import {
-  exec as execNormalized,
-  writeFile,
-  type SshProfile,
-} from "./transport.ts";
+import type { SshProfile } from "./profiles.ts";
+import { RUNNER_SOURCE_PATH, runnerSha256 } from "./runner-install.ts";
+import { RUNNER_VERSION } from "./runner.ts";
 import { SshStepSchema, type SshStepInput } from "./step.ts";
+import { exec as execNormalized, writeFile } from "./transport.ts";
 
 function exec(
   profile: SshProfile,
@@ -134,6 +132,7 @@ function profileFor(port: number, connectTimeoutSec: number): SshProfile {
 async function commandServer(
   options: {
     recordOnly?: boolean;
+    runnerSignal?: string;
     stripSudo?: boolean;
     respond?: (command: string) => string | undefined;
   } = {},
@@ -143,7 +142,7 @@ async function commandServer(
   staged: Map<string, Buffer>;
   close: () => void;
 }> {
-  const { recordOnly = false, respond } = options;
+  const { recordOnly = false, respond, runnerSignal } = options;
   const staged = new Map<string, Buffer>();
   const execs: RecordedExec[] = [];
   const clients = new Set<Connection>();
@@ -191,8 +190,8 @@ async function commandServer(
                         `\0offswamp:${request.nonce}:` +
                           JSON.stringify({
                             v: RUNNER_VERSION,
-                            exitCode: 0,
-                            signal: null,
+                            exitCode: runnerSignal === undefined ? 0 : null,
+                            signal: runnerSignal ?? null,
                             timedOut: false,
                           }) +
                           "\n",
@@ -456,6 +455,72 @@ it.for([
     }
   },
 );
+
+it("honors a signaled runner result even when the SSH channel exits zero", async ({
+  expect,
+}) => {
+  const server = await commandServer({
+    recordOnly: true,
+    runnerSignal: "SIGTERM",
+    respond: (command) =>
+      command === DIGEST_CHECK ? `${runnerSha256()}  runner\n` : undefined,
+  });
+  try {
+    const result = await exec(server.profile, { run: { argv: ["true"] } });
+    expect(result).toEqual({ stdout: "", stderr: "", exitCode: null });
+  } finally {
+    server.close();
+  }
+});
+
+it("times out a command without closing the pooled connection", async ({
+  expect,
+}) => {
+  const server = await commandServer();
+  try {
+    const result = await exec(server.profile, {
+      run: { shell: "python", script: "import time; time.sleep(10)" },
+      timeoutSec: 1,
+    });
+    expect(result.exitCode).toBeNull();
+
+    const next = await exec(server.profile, {
+      run: { argv: ["printf", "still connected"] },
+    });
+    expect(next).toEqual({
+      stdout: "still connected",
+      stderr: "",
+      exitCode: 0,
+    });
+    expect(
+      server.execs.filter(({ command }) => command === DIGEST_CHECK),
+    ).toHaveLength(1);
+  } finally {
+    server.close();
+  }
+});
+
+it("applies the smaller stdin output limit to stdout and stderr combined", async ({
+  expect,
+}) => {
+  const server = await commandServer();
+  const run = {
+    shell: "python" as const,
+    script:
+      "import sys; sys.stdout.write('o' * 600_000); sys.stderr.write('e' * 600_000)",
+  };
+  try {
+    await expect(exec(server.profile, { run, stdin: "" })).rejects.toThrow(
+      "SSH output exceeded 1048576 bytes",
+    );
+    const result = await exec(server.profile, { run });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toHaveLength(600_000);
+    expect(result.stderr).toHaveLength(600_000);
+  } finally {
+    server.close();
+  }
+});
 
 describe("runner bootstrap", () => {
   it("installs the runner when the digest does not match", async ({

@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as yaml from "yaml";
 import * as z from "zod";
-import { SshProfileSchema, type SshProfile } from "./transport.ts";
 
 /**
  * Registry of the configured SSH connection profiles.
@@ -11,6 +10,43 @@ import { SshProfileSchema, type SshProfile } from "./transport.ts";
  * `config/ssh.yaml` and are validated when they are loaded. The `Ssh` model
  * owns the registry; resource models reference a profile by name.
  */
+
+/** Connection profile of one SSH target. */
+const SshProfileSchema = z.strictObject({
+  /** Host name or address of the target. */
+  host: z.string().min(1),
+  /** TCP port of the SSH service. */
+  port: z.number().int().min(1).max(65535).default(22),
+  /** Remote user name. */
+  user: z.string().min(1),
+  /** Pinned host key fingerprint, `SHA256:<base64 of the sha256 digest>`. */
+  hostKeyFingerprint: z.string().regex(/^SHA256:[A-Za-z0-9+/]{43}$/),
+  /**
+   * Limit of the connection establishment, in seconds.
+   *
+   * The limit covers connecting, the key exchange, and the authentication.
+   * A host behind Tailscale SSH authenticates interactively, so the window
+   * has to be long enough to complete that authentication.
+   */
+  connectTimeoutSec: z.number().int().positive().default(30),
+  /**
+   * Whether remote commands on this target run through `sudo -n`.
+   *
+   * The profile holds the privilege of the connection, and it is the only
+   * source of it: a command runs with the privilege of the connection, and
+   * no command asks for more or for less.
+   */
+  sudo: z.boolean().default(false),
+  /**
+   * Absolute path of the runner on the target.
+   *
+   * Defaults per privilege: `/usr/local/lib/offswamp/runner.py` (root-owned)
+   * on a privileged profile, `~/.local/lib/offswamp/runner.py` otherwise.
+   */
+  runnerPath: z.string().min(1).optional(),
+});
+
+export type SshProfile = z.infer<typeof SshProfileSchema>;
 
 /** One named connection profile in the configuration file. */
 const SshProfileEntrySchema = SshProfileSchema.extend({

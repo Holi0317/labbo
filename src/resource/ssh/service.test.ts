@@ -2,9 +2,9 @@ import { it } from "vitest";
 import type * as restate from "@restatedev/restate-sdk";
 import { TerminalError } from "@restatedev/restate-sdk";
 import { modelRoutes } from "../../runtime/model.ts";
-import { createSshProfileRegistry } from "./profiles.ts";
-import type { SshProfile, SshTransport } from "./transport.ts";
+import { createSshProfileRegistry, type SshProfile } from "./profiles.ts";
 import { createSshModel, SshPipeArgsSchema } from "./service.ts";
+import type { SshTransport } from "./transport.ts";
 
 const FINGERPRINT = `SHA256:${"A".repeat(43)}`;
 
