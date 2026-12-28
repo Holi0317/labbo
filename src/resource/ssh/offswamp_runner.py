@@ -43,6 +43,7 @@ import json
 import os
 import pwd
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -117,12 +118,7 @@ def parse_request(raw: bytes) -> dict:
         )
 
     nonce = request.get("nonce")
-    if (
-        not isinstance(nonce, str)
-        or not nonce
-        or ":" in nonce
-        or "\0" in nonce
-    ):
+    if not isinstance(nonce, str) or not nonce or ":" in nonce or "\0" in nonce:
         raise ProtocolError("request needs a nonce without ':' or NUL bytes")
 
     return request
@@ -138,8 +134,7 @@ def validate_request(request: dict) -> None:
         or not argv[0]
     ):
         raise RequestError(
-            "argv must be a non-empty list of strings with a non-empty "
-            "program"
+            "argv must be a non-empty list of strings with a non-empty program"
         )
 
     script = request.get("script")
@@ -147,9 +142,7 @@ def validate_request(request: dict) -> None:
         raise RequestError("script must be a non-empty string")
     has_placeholder = SCRIPT_PLACEHOLDER in argv
     if script is not None and not has_placeholder:
-        raise RequestError(
-            'argv needs a "{0}" word when the request carries a script'
-        )
+        raise RequestError('argv needs a "{0}" word when the request carries a script')
     if script is None and has_placeholder:
         raise RequestError('a "{0}" word in argv needs a script')
 
@@ -170,13 +163,9 @@ def validate_request(request: dict) -> None:
     umask = request.get("umask")
     if umask is not None:
         if not isinstance(umask, str) or not UMASK_RE.match(umask):
-            raise RequestError(
-                "umask must be an octal string from 0 through 0777"
-            )
+            raise RequestError("umask must be an octal string from 0 through 0777")
         if int(umask, 8) > 0o777:
-            raise RequestError(
-                "umask must be an octal string from 0 through 0777"
-            )
+            raise RequestError("umask must be an octal string from 0 through 0777")
 
     stdin_text = request.get("stdin")
     if stdin_text is not None and not isinstance(stdin_text, str):
@@ -243,9 +232,7 @@ def execute(request: dict) -> dict:
         descriptor, staged = tempfile.mkstemp(prefix="offswamp-script-")
         with os.fdopen(descriptor, "w", encoding="utf-8") as stage:
             stage.write(script)
-        argv = [
-            staged if word == SCRIPT_PLACEHOLDER else word for word in argv
-        ]
+        argv = [staged if word == SCRIPT_PLACEHOLDER else word for word in argv]
     try:
         return run_child(argv, request)
     finally:
@@ -303,6 +290,9 @@ def run_child(argv: list[str], request: dict) -> dict:
     stderr_thread.start()
 
     child_stdin = process.stdin
+    assert child_stdin is not None, (
+        "Popen was called with stdin=PIPE and should have stdin"
+    )
     try:
         stdin_text = request.get("stdin")
         if stdin_text:

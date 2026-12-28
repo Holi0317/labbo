@@ -134,7 +134,6 @@ function profileFor(port: number, connectTimeoutSec: number): SshProfile {
 async function commandServer(
   options: {
     recordOnly?: boolean;
-    runnerSignal?: string;
     stripSudo?: boolean;
     failWrite?: boolean;
     failRemove?: boolean;
@@ -147,7 +146,7 @@ async function commandServer(
   removed: string[];
   close: () => void;
 }> {
-  const { recordOnly = false, respond, runnerSignal } = options;
+  const { recordOnly = false, respond } = options;
   const staged = new Map<string, Buffer>();
   const removed: string[] = [];
   const execs: RecordedExec[] = [];
@@ -196,8 +195,8 @@ async function commandServer(
                         `\0offswamp:${request.nonce}:` +
                           JSON.stringify({
                             v: RUNNER_VERSION,
-                            exitCode: runnerSignal === undefined ? 0 : null,
-                            signal: runnerSignal ?? null,
+                            exitCode: 0,
+                            signal: null,
                             timedOut: false,
                           }) +
                           "\n",
@@ -487,14 +486,14 @@ it.for([
 it("honors a signaled runner result even when the SSH channel exits zero", async ({
   expect,
 }) => {
-  const server = await commandServer({
-    recordOnly: true,
-    runnerSignal: "SIGTERM",
-    respond: (command) =>
-      command === DIGEST_CHECK ? `${runnerSha256()}  runner\n` : undefined,
-  });
+  const server = await commandServer();
   try {
-    const result = await exec(server.profile, { run: { argv: ["true"] } });
+    const result = await exec(server.profile, {
+      run: {
+        shell: "python",
+        script: "import os, signal; os.kill(os.getpid(), signal.SIGTERM)",
+      },
+    });
     expect(result).toEqual({ stdout: "", stderr: "", exitCode: null });
   } finally {
     server.close();
