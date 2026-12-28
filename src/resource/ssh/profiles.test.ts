@@ -1,11 +1,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   createSshProfileRegistry,
   loadSshConfig,
   loadSshProfileRegistry,
+  SshConfigSchema,
 } from "./profiles.ts";
 
 const validConfig = `
@@ -16,6 +17,7 @@ profiles:
     port: 22
     user: root
     hostKeyFingerprint: SHA256:${"A".repeat(43)}
+    sudo: true
 `;
 
 it("the shipped configuration names a default profile", ({ expect }) => {
@@ -37,6 +39,7 @@ it("a profile resolves to its connection details", ({ expect }) => {
         port: 2222,
         user: "root",
         hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
+        sudo: true,
       },
     ],
   });
@@ -47,44 +50,29 @@ it("a profile resolves to its connection details", ({ expect }) => {
     user: "root",
     hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
     connectTimeoutSec: 30,
-    sudo: false,
+    sudo: true,
   });
   expect(registry.resolve("athena")).toEqual(registry.resolve());
 });
 
-it("a profile carries its privilege", ({ expect }) => {
-  const registry = createSshProfileRegistry({
-    defaultProfile: "athena",
-    profiles: [
-      {
-        name: "athena",
-        host: "athena.example",
-        port: 22,
-        user: "root",
-        hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
-        sudo: true,
-      },
-    ],
-  });
-
-  expect(registry.resolve().sudo).toBe(true);
-});
-
-it("a profile without a privilege flag is unprivileged", ({ expect }) => {
-  const registry = createSshProfileRegistry({
-    defaultProfile: "athena",
-    profiles: [
-      {
-        name: "athena",
-        host: "athena.example",
-        port: 22,
-        user: "root",
-        hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
-      },
-    ],
-  });
-
-  expect(registry.resolve().sudo).toBe(false);
+it.each([
+  ["omitted", {}, /sudo/],
+  ["false", { sudo: false }, /require sudo: true; see lab-f6m\.21/],
+] as const)("rejects a profile with sudo %s", (_, privilege, error) => {
+  expect(() =>
+    SshConfigSchema.parse({
+      defaultProfile: "athena",
+      profiles: [
+        {
+          name: "athena",
+          host: "athena.example",
+          user: "root",
+          hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
+          ...privilege,
+        },
+      ],
+    }),
+  ).toThrow(error);
 });
 
 it("the athena profile is privileged", ({ expect }) => {
@@ -103,6 +91,7 @@ it("a profile may shorten the connection window", ({ expect }) => {
         port: 22,
         user: "root",
         hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
+        sudo: true,
         connectTimeoutSec: 5,
       },
     ],
@@ -121,6 +110,7 @@ it("an unknown profile names the configured profiles", ({ expect }) => {
         port: 22,
         user: "root",
         hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
+        sudo: true,
       },
     ],
   });
@@ -142,6 +132,7 @@ it("a configuration without the default profile is rejected", ({ expect }) => {
           port: 22,
           user: "root",
           hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
+          sudo: true,
         },
       ],
     }),
@@ -155,6 +146,7 @@ it("a duplicated profile name is rejected", ({ expect }) => {
     port: 22,
     user: "root",
     hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
+    sudo: true,
   };
 
   expect(() =>

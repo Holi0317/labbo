@@ -36,7 +36,10 @@ const SshProfileSchema = z.strictObject({
    * source of it: a command runs with the privilege of the connection, and
    * no command asks for more or for less.
    */
-  sudo: z.boolean().default(false),
+  sudo: z.boolean().refine((sudo): boolean => sudo, {
+    error:
+      "SSH profiles require sudo: true; see lab-f6m.21 for unprivileged runner paths.",
+  }),
   /**
    * Absolute path of the runner on the target.
    *

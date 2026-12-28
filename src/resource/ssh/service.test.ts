@@ -14,7 +14,7 @@ const PROFILE: SshProfile = {
   user: "root",
   hostKeyFingerprint: FINGERPRINT,
   connectTimeoutSec: 30,
-  sudo: false,
+  sudo: true,
 };
 
 /** One recorded transport call. */

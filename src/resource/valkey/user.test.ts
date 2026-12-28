@@ -16,6 +16,7 @@ const first = {
   host: "cache.example",
   hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
   user: userInfo().username,
+  sudo: true,
 };
 const registry = createSshProfileRegistry({
   defaultProfile: "cache",
@@ -34,7 +35,11 @@ beforeEach(() => {
   vi.spyOn(sshProfileRegistry, "defaultName").mockImplementation(
     registry.defaultName,
   );
-  vi.spyOn(sshProfileRegistry, "resolve").mockImplementation(registry.resolve);
+  // Run the ACL script locally without sudo and distinguish stores by SSH user.
+  vi.spyOn(sshProfileRegistry, "resolve").mockImplementation((name) => ({
+    ...registry.resolve(name),
+    sudo: false,
+  }));
 });
 afterEach(() => vi.restoreAllMocks());
 
