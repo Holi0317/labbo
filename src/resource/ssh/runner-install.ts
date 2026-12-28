@@ -8,7 +8,7 @@ import type { SshProfile } from "./profiles.ts";
 
 /** The runner source as shipped in this repository. */
 export const RUNNER_SOURCE_PATH = fileURLToPath(
-  new URL("../../../runner/offswamp_runner.py", import.meta.url),
+  new URL("./offswamp_runner.py", import.meta.url),
 );
 
 let cachedRunnerBytes: Buffer | undefined;

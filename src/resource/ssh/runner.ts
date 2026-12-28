@@ -3,7 +3,7 @@ import * as z from "zod";
 import type { RemoteRunResult, SshStepOutput } from "./step.ts";
 
 /**
- * The v2 wire protocol of `runner/offswamp_runner.py`. The constant runner
+ * The v2 wire protocol of `offswamp_runner.py`. The constant runner
  * command is sent separately; dynamic command data crosses the channel in
  * the length-prefixed request.
  */
@@ -21,7 +21,7 @@ export interface RunnerRequest {
 
 /**
  * Request JSON emitted by the controller. Keep this in sync with
- * `parse_request` and `validate_request` in `runner/offswamp_runner.py`.
+ * `parse_request` and `validate_request` in `offswamp_runner.py`.
  * Child stdin follows the JSON as separate channel bytes.
  */
 interface RunnerRequestDocument {

@@ -30,7 +30,7 @@ function exec(
 /**
  * The tests run the real runner: the fake SSH server pipes each channel
  * into `/bin/sh -c <command>`, so `python3 <runner path>` executes
- * `runner/offswamp_runner.py` locally and the assertions cover the exact
+ * `offswamp_runner.py` locally and the assertions cover the exact
  * wire protocol the target sees.
  */
 
