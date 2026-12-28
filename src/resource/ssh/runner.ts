@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 import * as z from "zod";
 import { sha256 } from "../../checksum.ts";
 import type { SshProfile } from "./transport.ts";
-import type { NormalizedSshStep } from "./step.ts";
+import type { SshStepOutput } from "./step.ts";
 
 /**
  * The remote runner: the execution substrate the transport installs on every
@@ -148,7 +148,7 @@ export function buildRunnerRequest({
   cwd,
   umask,
   timeoutSec,
-}: NormalizedSshStep): RunnerRequest {
+}: SshStepOutput): RunnerRequest {
   const nonce = randomBytes(8).toString("hex");
   const request: RunnerRequestDocument = {
     v: RUNNER_VERSION,

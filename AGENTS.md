@@ -27,3 +27,13 @@ in typescript and restate.
 
 Do not read `mise.local.toml` or `OP_SERVICE_ACCOUNT_TOKEN` env. You can use it
 but never leak it to transcript.
+
+# Working with zod schema
+
+- Prefer extracting schema describing a domain concept in its own schema instead of inlining it.
+  For example, extract `UidSchema` for unix uid, even when it is just a simple regex
+- Write a jsdoc line for schemas, including object properties when necessary, even when the symbol name is "self descriptive"
+- A one-sentence description is usually enough for jsdoc in zod schema
+- For a `Foo` type, use `FooSchema` as the zod schema.
+- Use `type Foo` if input and output have the same type, or when only the parsed output needs a name
+- Use `type FooInput` and `type FooOutput` when the types differ and both are used

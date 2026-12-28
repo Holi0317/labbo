@@ -17,7 +17,7 @@ import {
   runnerSha256,
   runnerStagingPath,
 } from "./runner.ts";
-import { SshTimeoutSchema, type NormalizedSshStep } from "./step.ts";
+import { SshTimeoutSchema, type SshStepOutput } from "./step.ts";
 import { FileModeSchema, GidSchema, UidSchema } from "./unix.ts";
 
 /**
@@ -469,7 +469,7 @@ async function installRunner(
  */
 export async function exec(
   profile: SshProfile,
-  step: NormalizedSshStep & { stdin?: string },
+  step: SshStepOutput & { stdin?: string },
 ): Promise<RemoteRunResult> {
   const { stdin, timeoutSec } = step;
   return withConnection(profile, async (connection) => {

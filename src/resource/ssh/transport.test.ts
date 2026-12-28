@@ -20,11 +20,11 @@ import {
   writeFile,
   type SshProfile,
 } from "./transport.ts";
-import { SshStepSchema, type SshStep } from "./step.ts";
+import { SshStepSchema, type SshStepInput } from "./step.ts";
 
 function exec(
   profile: SshProfile,
-  { stdin, ...input }: SshStep & { stdin?: string },
+  { stdin, ...input }: SshStepInput & { stdin?: string },
 ) {
   return execNormalized(profile, { ...SshStepSchema.parse(input), stdin });
 }

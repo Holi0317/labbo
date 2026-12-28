@@ -10,7 +10,7 @@ import {
   RemoteBlockedResultSchema,
 } from "../remote-result.ts";
 import { sshTarget } from "../ssh/service.ts";
-import type { SshStep } from "../ssh/step.ts";
+import type { SshStepInput } from "../ssh/step.ts";
 import { resolveSshPin } from "../ssh/target.ts";
 
 /**
@@ -51,7 +51,7 @@ function operation(
   key: string,
   action: "probe" | "apply" | "destroy",
   binding?: z.output<typeof probeSchema>,
-): SshStep {
+): SshStepInput {
   return {
     run: { script: SECRET_OPERATION, shell: "python" },
     env: {

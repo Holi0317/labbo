@@ -15,7 +15,7 @@ import {
   type SshTransport,
 } from "./transport.ts";
 import { sshProfileRegistry, type SshProfileRegistry } from "./profiles.ts";
-import { SshStepSchema, type SshStep } from "./step.ts";
+import { SshStepSchema, type SshStepInput } from "./step.ts";
 
 /**
  * SSH transport model.
@@ -92,7 +92,7 @@ export interface SshProbeResult {
 /** A bound SSH target: the remote operations of one profile. */
 export interface SshTarget {
   /** Run one command on the target host. */
-  exec(args: SshStep): Promise<SshExecResult>;
+  exec(args: SshStepInput): Promise<SshExecResult>;
   /** Run one command with literal or secret-backed stdin. */
   pipeExec(args: SshPipeArgs): Promise<SshExecResult>;
   /** Write a file on the target host over SFTP. */

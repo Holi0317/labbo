@@ -16,7 +16,7 @@ import {
   RemoteBlockedResultSchema,
 } from "../remote-result.ts";
 import { sshTarget } from "../ssh/service.ts";
-import type { SshStep } from "../ssh/step.ts";
+import type { SshStepInput } from "../ssh/step.ts";
 import { FileModeSchema, GidSchema, UidSchema } from "../ssh/unix.ts";
 import { resolveSshPin } from "../ssh/target.ts";
 import { readRepoFile, RepoFilePathSchema } from "./repo-file.ts";
@@ -67,7 +67,7 @@ function command(
   key: string,
   action: string,
   env?: Record<string, string>,
-): SshStep {
+): SshStepInput {
   return {
     run: { script: operation, shell: "python" },
     env: { FILE_PATH: key, ACTION: action, ...env },

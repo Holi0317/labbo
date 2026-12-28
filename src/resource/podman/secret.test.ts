@@ -14,7 +14,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { modelRoutes, RESOURCE_STATE_KEY } from "../../runtime/model.ts";
 import { secretStore } from "../../secrets/store.ts";
 import type { SshPipeArgs } from "../ssh/service.ts";
-import { SshStepSchema, type SshStep } from "../ssh/step.ts";
+import { SshStepSchema, type SshStepInput } from "../ssh/step.ts";
 import { podmanSecret, type PodmanSecretSpec } from "./secret.ts";
 
 const secret = "db-password";
@@ -129,7 +129,7 @@ async function fixture(
   }
   const snapshot = { desired: { spec } };
   const state = new Map<string, unknown>([[RESOURCE_STATE_KEY, snapshot]]);
-  const runScript = async (input: SshStep, stdin?: string) => {
+  const runScript = async (input: SshStepInput, stdin?: string) => {
     const { run } = SshStepSchema.parse(input);
     if (run.script === undefined) throw new Error("expected a staged script");
     const path = join(directory, "guard.py");
@@ -168,7 +168,7 @@ async function fixture(
     set: (name: string, value: unknown) => state.set(name, value),
     clear: (name: string) => state.delete(name),
     objectClient: () => ({
-      exec: ({ spec: _spec, ...step }: SshStep & { spec: unknown }) =>
+      exec: ({ spec: _spec, ...step }: SshStepInput & { spec: unknown }) =>
         runScript(step),
       pipeExec: async ({
         spec: _spec,

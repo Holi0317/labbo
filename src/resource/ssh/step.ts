@@ -71,5 +71,5 @@ export const SshStepSchema = z.strictObject({
     .union([z.array(ProcExitCodeSchema), z.literal("any")])
     .default([]),
 });
-export type SshStep = z.input<typeof SshStepSchema>;
-export type NormalizedSshStep = z.output<typeof SshStepSchema>;
+export type SshStepInput = z.input<typeof SshStepSchema>;
+export type SshStepOutput = z.output<typeof SshStepSchema>;
