@@ -17,7 +17,8 @@ import {
   runnerSha256,
   runnerStagingPath,
 } from "./runner.ts";
-import type { SshStep } from "./step.ts";
+import { SshTimeoutSchema, type NormalizedSshStep } from "./step.ts";
+import { FileModeSchema, GidSchema, UidSchema } from "./unix.ts";
 
 /**
  * Transport primitives beneath every resource kind. Remote operations share
@@ -468,12 +469,12 @@ async function installRunner(
  */
 export async function exec(
   profile: SshProfile,
-  step: SshStep & { stdin?: string },
+  step: NormalizedSshStep & { stdin?: string },
 ): Promise<RemoteRunResult> {
-  const { stdin, timeoutSec = stdin === undefined ? 300 : 120 } = step;
+  const { stdin, timeoutSec } = step;
   return withConnection(profile, async (connection) => {
     await ensureRunner(connection, profile);
-    const { nonce, payload } = buildRunnerRequest(step, timeoutSec);
+    const { nonce, payload } = buildRunnerRequest(step);
     return executeOnConnection(connection, {
       command: runnerInvocation(profile),
       timeoutSec,
@@ -540,6 +541,19 @@ function writeSftpOnce(
   return promise;
 }
 
+/** File placement options shared by the SSH model and transport. */
+export const SshWriteFileOptionsSchema = z.strictObject({
+  /** Octal file mode applied by `install`, e.g. `0644`. */
+  mode: FileModeSchema.default("0600"),
+  /** Numeric remote user/group IDs. */
+  owner: UidSchema.optional(),
+  group: GidSchema.optional(),
+  /** Wall-clock limit of the write, in seconds. */
+  timeoutSec: SshTimeoutSchema,
+});
+
+type SshWriteFileOptions = z.output<typeof SshWriteFileOptionsSchema>;
+
 /**
  * Write a file on the target host.
  *
@@ -558,17 +572,7 @@ export async function writeFile(
   profile: SshProfile,
   remotePath: string,
   content: string,
-  {
-    mode,
-    owner,
-    group,
-    timeoutSec = 120,
-  }: {
-    mode?: string;
-    owner?: string;
-    group?: string;
-    timeoutSec?: number;
-  } = {},
+  { mode, owner, group, timeoutSec }: SshWriteFileOptions,
 ): Promise<void> {
   const staging = `/tmp/lab-upload-${crypto.randomUUID().slice(0, 8)}`;
   const data = Buffer.from(content, "utf8");
@@ -579,7 +583,7 @@ export async function writeFile(
     [
       "install",
       "-m",
-      mode ?? "0600",
+      mode,
       ...(owner === undefined ? [] : ["-o", owner]),
       ...(group === undefined ? [] : ["-g", group]),
       "--",
@@ -591,7 +595,11 @@ export async function writeFile(
     ["rm", "-f", "--", staging],
   ];
   for (const argv of commands) {
-    const result = await exec(profile, { run: { argv }, timeoutSec });
+    const result = await exec(profile, {
+      run: { argv },
+      timeoutSec,
+      okExitCodes: [],
+    });
     assertOk(argv[0], result);
   }
 }
@@ -614,17 +622,7 @@ export interface SshTransport {
   /** Run one step on the target host with optional resolved stdin. */
   exec: typeof exec;
   /** Write a file on the target host, staged and moved into place. */
-  writeFile(
-    profile: SshProfile,
-    remotePath: string,
-    content: string,
-    options: {
-      mode?: string;
-      owner?: string;
-      group?: string;
-      timeoutSec?: number;
-    },
-  ): Promise<void>;
+  writeFile: typeof writeFile;
   /** Verify that the target host is reachable and its host key is pinned. */
   probe(profile: SshProfile): Promise<void>;
 }
@@ -632,7 +630,6 @@ export interface SshTransport {
 /** The transport backed by the ssh2 client. */
 export const nodeSshTransport: SshTransport = {
   exec,
-  writeFile: (profile, remotePath, content, options) =>
-    writeFile(profile, remotePath, content, options),
+  writeFile,
   probe: (profile) => probeHost(profile),
 };

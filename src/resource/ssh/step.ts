@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { EnvironKeySchema, ProcExitCodeSchema, UmaskSchema } from "./unix.ts";
 
 const SCRIPT_INTERPRETERS = {
   bash: ["bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "{0}"],
@@ -13,6 +14,15 @@ function hasScriptPlaceholder(argv: readonly string[]): boolean {
   return first !== -1 && first === argv.lastIndexOf("{0}");
 }
 
+// Presets are static; check them once rather than on every script invocation.
+for (const [name, argv] of Object.entries(SCRIPT_INTERPRETERS)) {
+  if (!hasScriptPlaceholder(argv)) {
+    throw new Error(
+      `Script interpreter preset '${name}' needs exactly one '{0}' word`,
+    );
+  }
+}
+
 const ShellSchema = z
   .union([
     z.enum(Object.keys(SCRIPT_INTERPRETERS) as Interpreter[]),
@@ -21,14 +31,10 @@ const ShellSchema = z
         "A custom script interpreter template needs exactly one '{0}' word",
     }),
   ])
-  .default("bash");
-
-export function interpreterArgv(
-  shell: z.input<typeof ShellSchema> = "bash",
-): readonly string[] {
-  if (typeof shell === "string") return SCRIPT_INTERPRETERS[shell];
-  return shell;
-}
+  .default("bash")
+  .transform((shell): readonly string[] =>
+    typeof shell === "string" ? SCRIPT_INTERPRETERS[shell] : shell,
+  );
 
 /**
  * Specify what to execute. This means either argv or script + shell.
@@ -49,19 +55,7 @@ const RunSchema = z.union([
   }),
 ]);
 
-/**
- * Environment variable key
- */
-export const EnvironKeySchema = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, {
-  error: "Invalid shell environment variable name",
-});
-
-export const UmaskSchema = z.string().regex(/^[0-7]{1,4}$/);
-
-/**
- * Process exit code
- */
-export const ProcExitCodeSchema = z.int().min(0).max(255);
+export const SshTimeoutSchema = z.int().positive().default(300);
 
 export const SshStepSchema = z.strictObject({
   run: RunSchema,
@@ -70,11 +64,12 @@ export const SshStepSchema = z.strictObject({
   /** Working directory of the remote process. */
   cwd: z.string().min(1).optional(),
   umask: UmaskSchema.optional(),
-  /** Defaults to 300 seconds for exec or 120 seconds for pipeExec. */
-  timeoutSec: z.int().positive().optional(),
+  /** Wall-clock limit in seconds. */
+  timeoutSec: SshTimeoutSchema,
   /** Exit codes accepted in addition to zero, or "any" for any normal exit. */
   okExitCodes: z
     .union([z.array(ProcExitCodeSchema), z.literal("any")])
-    .optional(),
+    .default([]),
 });
 export type SshStep = z.input<typeof SshStepSchema>;
+export type NormalizedSshStep = z.output<typeof SshStepSchema>;

@@ -88,6 +88,15 @@ template with one `{0}` word. Both modes can set `env`, `cwd`, `umask`,
 `timeoutSec`, and `okExitCodes` alongside `run`. `pipeExec` adds `stdin`; the
 SSH profile still owns the target, privilege, and runner path.
 
+`exec`, `pipeExec`, and `writeFile` default to 300 seconds when `timeoutSec`
+is omitted (`pipeExec` and `writeFile` previously defaulted to 120 seconds).
+Explicit overrides still apply; connection and runner-install deadlines are
+unchanged. Existing in-flight requests with omitted fields remain valid.
+If the remote activity has not yet run, the worker applies the new default;
+already journaled activity results are replayed as before. `writeFile` still
+uses mode `0600` when omitted, and commands still accept only exit zero unless
+the caller supplies an exit policy.
+
 Model authors compose a command in this order:
 
 1. **Argv mode first.** Use `{ run: { argv: ["program", "arg"] } }` to execute one

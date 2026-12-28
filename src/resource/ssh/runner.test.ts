@@ -12,6 +12,7 @@ import {
   runnerStagingPath,
   shlexQuote,
 } from "./runner.ts";
+import { SshStepSchema } from "./step.ts";
 import type { SshProfile } from "./transport.ts";
 
 const PROFILE: SshProfile = {
@@ -73,10 +74,13 @@ describe("invocation and bootstrap commands", () => {
 
 describe("buildRunnerRequest", () => {
   it("length-prefixes a versioned request with a nonce", () => {
-    const { nonce, payload } = buildRunnerRequest(
-      { run: { argv: ["true"] } },
-      60,
-    );
+    const step = SshStepSchema.parse({
+      run: { argv: ["true"] },
+      timeoutSec: 60,
+      okExitCodes: [1],
+    });
+    const requestStep = { ...step, stdin: "separate bytes" };
+    const { nonce, payload } = buildRunnerRequest(requestStep);
     const length = payload.readUInt32BE(0);
     const request = JSON.parse(
       payload.subarray(4, 4 + length).toString("utf8"),
@@ -92,13 +96,12 @@ describe("buildRunnerRequest", () => {
 
   it("resolves script mode into a hardened bash argv template", () => {
     const { payload } = buildRunnerRequest(
-      {
+      SshStepSchema.parse({
         run: { script: "true" },
         env: { INPUT: "value" },
         cwd: "/srv",
         umask: "027",
-      },
-      300,
+      }),
     );
     const length = payload.readUInt32BE(0);
     const request = JSON.parse(
@@ -117,17 +120,20 @@ describe("buildRunnerRequest", () => {
     expect(request.env).toEqual({ INPUT: "value" });
     expect(request.cwd).toBe("/srv");
     expect(request.umask).toBe("027");
+    expect(request.timeoutMs).toBe(300_000);
   });
 
   it("resolves an explicit or custom interpreter", () => {
-    const sh = buildRunnerRequest({ run: { script: "true", shell: "sh" } }, 1);
+    const sh = buildRunnerRequest(
+      SshStepSchema.parse({ run: { script: "true", shell: "sh" } }),
+    );
     const python = buildRunnerRequest(
-      { run: { script: "import sys", shell: "python" } },
-      1,
+      SshStepSchema.parse({ run: { script: "import sys", shell: "python" } }),
     );
     const dash = buildRunnerRequest(
-      { run: { script: "true", shell: ["dash", "-e", "{0}"] } },
-      1,
+      SshStepSchema.parse({
+        run: { script: "true", shell: ["dash", "-e", "{0}"] },
+      }),
     );
     expect(JSON.parse(sh.payload.subarray(4).toString("utf8")).argv).toEqual([
       "sh",
@@ -142,18 +148,6 @@ describe("buildRunnerRequest", () => {
       "-e",
       "{0}",
     ]);
-  });
-
-  it("rejects hostile data early", () => {
-    expect(() =>
-      buildRunnerRequest(
-        { run: { argv: ["true"] }, env: { "bad-name": "x" } },
-        1,
-      ),
-    ).toThrow(/environment variable name/);
-    expect(() =>
-      buildRunnerRequest({ run: { argv: ["true"] }, umask: "999" }, 1),
-    ).toThrow(/octal/);
   });
 });
 

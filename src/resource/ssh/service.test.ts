@@ -112,12 +112,21 @@ it("exec runs the command against the resolved profile", async ({ expect }) => {
   expect(calls.length).toBe(1);
   expect(calls[0].kind).toBe("exec");
   expect(calls[0].step?.run).toEqual({ argv: ["hostname"] });
+  expect(calls[0].step).toMatchObject({ timeoutSec: 300, okExitCodes: [] });
   expect(calls[0].profile).toEqual(PROFILE);
 });
 
-it.for(["python", undefined] as const)(
-  "forwards staged script settings (shell %s)",
-  async (shell, { expect }) => {
+it.for([
+  {
+    shell: undefined,
+    argv: ["bash", "--noprofile", "--norc", "-e", "-o", "pipefail", "{0}"],
+    umask: "0",
+  },
+  { shell: "python" as const, argv: ["python3", "{0}"], umask: "027" },
+  { shell: ["dash", "-e", "{0}"], argv: ["dash", "-e", "{0}"], umask: "0777" },
+])(
+  "forwards staged script settings (%j)",
+  async ({ shell, argv, umask }, { expect }) => {
     const { transport, calls } = fakeTransport();
     const { ssh } = createSshModel(transport, testRegistry());
     const step = {
@@ -127,7 +136,7 @@ it.for(["python", undefined] as const)(
       },
       env: { INPUT: "literal value" },
       cwd: "/srv",
-      umask: "027",
+      umask,
       timeoutSec: 120,
     };
 
@@ -138,7 +147,7 @@ it.for(["python", undefined] as const)(
 
     expect(calls[0].step).toMatchObject({
       ...step,
-      run: { ...step.run, shell: shell ?? "bash" },
+      run: { ...step.run, shell: argv },
     });
   },
 );
@@ -158,6 +167,10 @@ it.for([
   { run: { argv: ["true"] }, okExitCodes: [256] },
   { run: { argv: ["true"] }, okExitCodes: [1.5] },
   { run: { argv: ["true"] }, env: { "bad-key": "value" } },
+  { run: { argv: ["true"] }, umask: "1000" },
+  { run: { argv: ["true"] }, umask: "7777" },
+  { run: { argv: ["true"] }, timeoutSec: 0 },
+  { run: { argv: ["true"] }, timeoutSec: 1.5 },
   { argv: ["true"] },
 ])(
   "rejects invalid step %j before resolving a profile",
@@ -238,7 +251,8 @@ it("writeFile hands the content and the mode to the transport", async ({
     spec: { profile: "athena" },
     path: "/etc/example.conf",
     content: "hello\n",
-    mode: "0644",
+    mode: "2755",
+    timeoutSec: 45,
     owner: "65534",
     group: "65534",
   });
@@ -246,9 +260,60 @@ it("writeFile hands the content and the mode to the transport", async ({
   expect(calls[0].kind).toBe("writeFile");
   expect(calls[0].path).toBe("/etc/example.conf");
   expect(calls[0].content).toBe("hello\n");
-  expect(calls[0].options?.mode).toBe("0644");
+  expect(calls[0].options?.mode).toBe("2755");
+  expect(calls[0].options?.timeoutSec).toBe(45);
   expect(calls[0].options?.owner).toBe("65534");
   expect(calls[0].options?.group).toBe("65534");
+});
+
+it("defaults file writes without requiring owner or group", async ({
+  expect,
+}) => {
+  const { transport, calls } = fakeTransport();
+  const { ssh } = createSshModel(transport, testRegistry());
+  await modelRoutes(ssh).object.writeFile(fakeContext("athena"), {
+    spec: { profile: "athena" },
+    path: "/etc/example.conf",
+    content: "",
+  });
+  expect(calls[0].options).toEqual({
+    mode: "0600",
+    timeoutSec: 300,
+    owner: undefined,
+    group: undefined,
+  });
+});
+
+it.for([undefined, 15])(
+  "pipes empty stdin with timeout override %s",
+  async (timeoutSec, { expect }) => {
+    const { transport, calls } = fakeTransport();
+    const { ssh } = createSshModel(transport, testRegistry());
+    await modelRoutes(ssh).object.pipeExec(fakeContext("athena"), {
+      spec: { profile: "athena" },
+      run: { argv: ["cat"] },
+      stdin: { text: "" },
+      timeoutSec,
+    });
+    expect(calls[0].step).toMatchObject({
+      stdin: "",
+      timeoutSec: timeoutSec ?? 300,
+    });
+  },
+);
+
+it("preserves secret stdin newlines by default", async ({ expect }) => {
+  const { transport, calls } = fakeTransport();
+  const value = "secret\r\n";
+  const { ssh } = createSshModel(transport, testRegistry(), {
+    resolve: async () => value,
+  });
+  await modelRoutes(ssh).object.pipeExec(fakeContext("athena"), {
+    spec: { profile: "athena" },
+    run: { argv: ["cat"] },
+    stdin: { secretRef: "podman/example" },
+  });
+  expect(calls[0].step?.stdin).toBe(value);
 });
 
 it("pipes literal text without altering newlines or command output", async ({
@@ -299,7 +364,10 @@ it("pipes a logical secret without journaling echoed bytes", async ({
   );
 
   expect(calls[0].step).toMatchObject({
-    run: { script: "import sys; sys.stdin.buffer.read()", shell: "python" },
+    run: {
+      script: "import sys; sys.stdin.buffer.read()",
+      shell: ["python3", "{0}"],
+    },
     stdin: "fake-secret-value",
   });
   expect(result.stdout).toBe("id\n[redacted]");

@@ -17,6 +17,7 @@ import {
 } from "../remote-result.ts";
 import { sshTarget } from "../ssh/service.ts";
 import type { SshStep } from "../ssh/step.ts";
+import { FileModeSchema, GidSchema, UidSchema } from "../ssh/unix.ts";
 import { resolveSshPin } from "../ssh/target.ts";
 import { readRepoFile, RepoFilePathSchema } from "./repo-file.ts";
 /**
@@ -79,10 +80,7 @@ const fileMetadataSchema = z.strictObject({
   secretReferences: z.record(z.string().min(1), SecretRefSchema).optional(),
   /** Name of the SSH connection profile. */
   ssh: z.string().min(1).optional(),
-  mode: z
-    .string()
-    .regex(/^[0-7]{3,4}$/)
-    .optional(),
+  mode: FileModeSchema.optional(),
   /**
    * Numeric remote user ID of the written file.
    *
@@ -90,9 +88,9 @@ const fileMetadataSchema = z.strictObject({
    * the SSH user, which would let a later reader or writer act on it under
    * the wrong identity.
    */
-  owner: z.string().regex(/^[0-9]+$/),
+  owner: UidSchema,
   /** Numeric remote group ID of the written file. */
-  group: z.string().regex(/^[0-9]+$/),
+  group: GidSchema,
   /** Terraform-style guard honored by destroy; instance may raise it. */
   preventDestroy: z.boolean().optional(),
 });

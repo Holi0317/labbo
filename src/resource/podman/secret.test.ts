@@ -14,7 +14,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { modelRoutes, RESOURCE_STATE_KEY } from "../../runtime/model.ts";
 import { secretStore } from "../../secrets/store.ts";
 import type { SshPipeArgs } from "../ssh/service.ts";
-import { interpreterArgv, type SshStep } from "../ssh/step.ts";
+import { SshStepSchema, type SshStep } from "../ssh/step.ts";
 import { podmanSecret, type PodmanSecretSpec } from "./secret.ts";
 
 const secret = "db-password";
@@ -130,11 +130,11 @@ async function fixture(
   const snapshot = { desired: { spec } };
   const state = new Map<string, unknown>([[RESOURCE_STATE_KEY, snapshot]]);
   const runScript = async (input: SshStep, stdin?: string) => {
-    const { run } = input;
+    const { run } = SshStepSchema.parse(input);
     if (run.script === undefined) throw new Error("expected a staged script");
     const path = join(directory, "guard.py");
     await writeFile(path, run.script);
-    const [program, ...args] = interpreterArgv(run.shell);
+    const [program, ...args] = run.shell;
     const result = spawnSync(
       program,
       args.map((word) => (word === "{0}" ? path : word)),
@@ -168,13 +168,18 @@ async function fixture(
     set: (name: string, value: unknown) => state.set(name, value),
     clear: (name: string) => state.delete(name),
     objectClient: () => ({
-      exec: runScript,
-      pipeExec: async (input: SshPipeArgs) => {
-        expect(input.stdin).toEqual({
+      exec: ({ spec: _spec, ...step }: SshStep & { spec: unknown }) =>
+        runScript(step),
+      pipeExec: async ({
+        spec: _spec,
+        stdin,
+        ...step
+      }: SshPipeArgs & { spec: unknown }) => {
+        expect(stdin).toEqual({
           secretRef: secret,
           stripNewlines: true,
         });
-        return runScript(input, privateValue);
+        return runScript(step, privateValue);
       },
     }),
   } as unknown as ObjectContext;

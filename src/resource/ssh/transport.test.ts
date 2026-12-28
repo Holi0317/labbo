@@ -15,7 +15,19 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "vitest";
 import { Server as SshServer, utils, type Connection } from "ssh2";
 import { RUNNER_SOURCE_PATH, RUNNER_VERSION, runnerSha256 } from "./runner.ts";
-import { exec, writeFile, type SshProfile } from "./transport.ts";
+import {
+  exec as execNormalized,
+  writeFile,
+  type SshProfile,
+} from "./transport.ts";
+import { SshStepSchema, type SshStep } from "./step.ts";
+
+function exec(
+  profile: SshProfile,
+  { stdin, ...input }: SshStep & { stdin?: string },
+) {
+  return execNormalized(profile, { ...SshStepSchema.parse(input), stdin });
+}
 
 /**
  * The tests run the real runner: the fake SSH server pipes each channel
@@ -514,6 +526,7 @@ describe("writeFile", () => {
       const dest = join(mkdtempSync(join(tmpdir(), "lab-ssh-")), "dest.conf");
       await writeFile(server.profile, dest, "managed content\n", {
         mode: "0640",
+        timeoutSec: 300,
       });
       expect(readFileSync(dest, "utf8")).toBe("managed content\n");
       expect(statSync(dest).mode & 0o7777).toBe(0o640);
@@ -558,6 +571,7 @@ describe("writeFile", () => {
         mode: "2755",
         owner: "0",
         group: "0",
+        timeoutSec: 45,
       });
       const install = channelRequest(server.execs[1]!);
       const cleanup = channelRequest(server.execs[2]!);

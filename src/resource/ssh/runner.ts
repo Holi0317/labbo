@@ -5,7 +5,7 @@ import { dirname } from "node:path";
 import * as z from "zod";
 import { sha256 } from "../../checksum.ts";
 import type { SshProfile } from "./transport.ts";
-import { interpreterArgv, type SshStep } from "./step.ts";
+import type { NormalizedSshStep } from "./step.ts";
 
 /**
  * The remote runner: the execution substrate the transport installs on every
@@ -118,53 +118,54 @@ export function runnerInstallCommands(
 export interface RunnerRequest {
   /** Nonce carried by the request and echoed in the result trailer. */
   nonce: string;
-  /** Length-prefixed request bytes written to the channel. */
+  /** UTF-8 JSON for `RunnerRequestDocument`, prefixed with its u32be byte length. */
   payload: Buffer;
+}
+
+/**
+ * Request JSON emitted by the controller. Keep this in sync with
+ * `parse_request` and `validate_request` in `runner/offswamp_runner.py`.
+ * Child stdin follows the JSON as separate channel bytes.
+ */
+interface RunnerRequestDocument {
+  v: typeof RUNNER_VERSION;
+  nonce: string;
+  argv: readonly string[];
+  script?: string;
+  env?: Record<string, string>;
+  cwd?: string;
+  umask?: string;
+  timeoutMs: number;
 }
 
 /**
  * Build one runner request: dynamic data stays in the JSON document, never
  * in shell source.
  */
-export function buildRunnerRequest(
-  { run: { argv, script, shell }, env = {}, cwd, umask }: SshStep,
-  timeoutSec: number,
-): RunnerRequest {
-  const request: Record<string, unknown> = {
+export function buildRunnerRequest({
+  run,
+  env,
+  cwd,
+  umask,
+  timeoutSec,
+}: NormalizedSshStep): RunnerRequest {
+  const nonce = randomBytes(8).toString("hex");
+  const request: RunnerRequestDocument = {
     v: RUNNER_VERSION,
-    nonce: randomBytes(8).toString("hex"),
+    nonce,
+    argv: run.argv ?? run.shell,
+    script: run.script,
+    env: env !== undefined && Object.keys(env).length > 0 ? env : undefined,
+    cwd,
+    umask,
+    timeoutMs: timeoutSec * 1000,
   };
-
-  if (argv !== undefined) {
-    request.argv = argv;
-  } else {
-    request.argv = interpreterArgv(shell);
-    request.script = script;
-  }
-
-  const names = Object.keys(env);
-  for (const name of names) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
-      throw new TypeError(`Invalid shell environment variable name: ${name}`);
-    }
-  }
-  if (names.length > 0) request.env = env;
-  if (cwd !== undefined) request.cwd = cwd;
-  if (umask !== undefined) {
-    if (!/^[0-7]{1,4}$/.test(umask) || Number.parseInt(umask, 8) > 0o777) {
-      throw new TypeError(
-        "Shell umask must be an octal value from 0 through 0777",
-      );
-    }
-    request.umask = umask;
-  }
-  request.timeoutMs = timeoutSec * 1000;
 
   const json = Buffer.from(JSON.stringify(request), "utf8");
   const payload = Buffer.alloc(4 + json.length);
   payload.writeUInt32BE(json.length, 0);
   payload.set(json, 4);
-  return { nonce: request.nonce as string, payload };
+  return { nonce, payload };
 }
 
 /** Result document the runner appends to stderr after the child output. */

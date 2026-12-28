@@ -10,6 +10,7 @@ import { resolveSecretTemplate } from "../../template/render.ts";
 import {
   assertOk,
   nodeSshTransport,
+  SshWriteFileOptionsSchema,
   type SshProfile,
   type SshTransport,
 } from "./transport.ts";
@@ -47,7 +48,7 @@ export const SshPipeArgsSchema = SshStepSchema.extend({
     z.strictObject({
       secretRef: SecretRefSchema,
       /** Remove every CR and LF from the resolved value before sending it. */
-      stripNewlines: z.boolean().optional(),
+      stripNewlines: z.boolean().default(false),
     }),
     z.strictObject({
       text: z.string(),
@@ -60,29 +61,13 @@ export const SshPipeArgsSchema = SshStepSchema.extend({
 export type SshPipeArgs = z.input<typeof SshPipeArgsSchema>;
 
 /** Arguments of `writeFile`. */
-export const SshWriteFileArgsSchema = z.strictObject({
+export const SshWriteFileArgsSchema = SshWriteFileOptionsSchema.extend({
   /** Path of the file on the target host. */
   path: z.string().min(1),
   /** File content, written as UTF-8; may contain {{secret:name}} placeholders. */
   content: z.string(),
   /** Logical references keyed by secret placeholder name. */
   secretReferences: z.record(z.string().min(1), SecretRefSchema).optional(),
-  /** Octal file mode applied after the content is in place, e.g. `0644`. */
-  mode: z
-    .string()
-    .regex(/^[0-7]{3,4}$/)
-    .optional(),
-  /** Numeric remote user/group IDs. */
-  owner: z
-    .string()
-    .regex(/^[0-9]+$/)
-    .optional(),
-  group: z
-    .string()
-    .regex(/^[0-9]+$/)
-    .optional(),
-  /** Wall-clock limit of the write, in seconds. */
-  timeoutSec: z.number().int().positive().optional(),
 });
 
 export type SshWriteFileArgs = z.input<typeof SshWriteFileArgsSchema>;
@@ -266,27 +251,22 @@ export function createSshModel(
         handler: async ({ ctx, spec, args }): Promise<void> => {
           const profile = await resolveProfile(ctx, spec.profile);
           await ctx.run("write-file", async () => {
+            const {
+              path,
+              content: template,
+              secretReferences,
+              ...options
+            } = args;
             const content = await resolveSecretTemplate(
-              args.content,
-              args.secretReferences ?? {},
+              template,
+              secretReferences ?? {},
               (ref) => secrets.resolve(ref),
             );
-            const options = {
-              mode: args.mode,
-              owner: args.owner,
-              group: args.group,
-              timeoutSec: args.timeoutSec,
-            };
-            if (args.secretReferences === undefined) {
-              return await transport.writeFile(
-                profile,
-                args.path,
-                content,
-                options,
-              );
+            if (secretReferences === undefined) {
+              return await transport.writeFile(profile, path, content, options);
             }
             try {
-              await transport.writeFile(profile, args.path, content, options);
+              await transport.writeFile(profile, path, content, options);
             } catch {
               throw new Error("Secret-bearing SSH file write failed");
             }
