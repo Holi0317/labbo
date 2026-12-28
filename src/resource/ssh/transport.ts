@@ -1,5 +1,9 @@
 import * as z from "zod";
-import { executeOnConnection, writeSftpOnce } from "./channel.ts";
+import {
+  executeOnConnection,
+  unlinkSftpOnce,
+  writeSftpOnce,
+} from "./channel.ts";
 import { connectionFor, withConnection } from "./connection.ts";
 import type { SshProfile } from "./profiles.ts";
 import { ensureRunner, runnerInvocation } from "./runner-install.ts";
@@ -76,34 +80,51 @@ export async function writeFile(
   content: string,
   { mode, owner, group, timeoutSec }: SshWriteFileOptions,
 ): Promise<void> {
-  const staging = `/tmp/lab-upload-${crypto.randomUUID().slice(0, 8)}`;
-  const data = Buffer.from(content, "utf8");
-  await withConnection(profile, (connection) =>
-    writeSftpOnce(connection, staging, data, timeoutSec),
-  );
-  const commands = [
-    [
-      "install",
-      "-m",
-      mode,
-      ...(owner === undefined ? [] : ["-o", owner]),
-      ...(group === undefined ? [] : ["-g", group]),
-      "--",
-      staging,
-      remotePath,
-    ],
-    // install copies rather than moves, and the staging content can carry
-    // secret values, so the staging file must not outlive the write.
-    ["rm", "-f", "--", staging],
-  ];
-  for (const argv of commands) {
+  await withStagedUpload(profile, content, timeoutSec, async (staging) => {
     const result = await exec(profile, {
-      run: { argv },
+      run: {
+        argv: [
+          "install",
+          "-m",
+          mode,
+          ...(owner === undefined ? [] : ["-o", owner]),
+          ...(group === undefined ? [] : ["-g", group]),
+          "--",
+          staging,
+          remotePath,
+        ],
+      },
       timeoutSec,
       okExitCodes: [],
     });
-    assertOk(argv[0], result);
+    assertOk("install", result);
+  });
+}
+
+async function withStagedUpload(
+  profile: SshProfile,
+  content: string,
+  timeoutSec: number,
+  place: (path: string) => Promise<void>,
+): Promise<void> {
+  const staging = `/tmp/lab-upload-${crypto.randomUUID()}`;
+  const data = Buffer.from(content, "utf8");
+  let cleanupFailed = false;
+  try {
+    await withConnection(profile, (connection) =>
+      writeSftpOnce(connection, staging, data, timeoutSec),
+    );
+    await place(staging);
+  } finally {
+    try {
+      await withConnection(profile, (connection) =>
+        unlinkSftpOnce(connection, staging),
+      );
+    } catch {
+      cleanupFailed = true;
+    }
   }
+  if (cleanupFailed) throw new Error("Unable to remove staged SSH upload");
 }
 
 /**

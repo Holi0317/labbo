@@ -139,6 +139,35 @@ export function writeSftpOnce(
   content: Buffer,
   timeoutSec: number,
 ): Promise<void> {
+  return runSftpOnce(connection, "write", timeoutSec, (session, finish) => {
+    session.writeFile(
+      remotePath,
+      content,
+      { mode: 0o600, flag: "w" },
+      (error) => finish(error ?? undefined),
+    );
+  });
+}
+
+export function unlinkSftpOnce(
+  connection: PooledConnection,
+  remotePath: string,
+): Promise<void> {
+  return runSftpOnce(connection, "unlink", 5, (session, finish) => {
+    session.unlink(remotePath, (error) => {
+      // SSH_FX_NO_SUCH_FILE: the upload never created a file, or it is gone.
+      if (error && "code" in error && error.code === 2) return finish();
+      finish(error ?? undefined);
+    });
+  });
+}
+
+function runSftpOnce(
+  connection: PooledConnection,
+  operation: string,
+  timeoutSec: number,
+  run: (session: SFTPWrapper, finish: (error?: Error) => void) => void,
+): Promise<void> {
   const { promise, resolve, reject } = Promise.withResolvers<void>();
   // The ssh2 runtime exposes end(); its current DefinitelyTyped surface omits it.
   let sftp: (SFTPWrapper & { end(): void }) | undefined;
@@ -156,7 +185,7 @@ export function writeSftpOnce(
 
   if (timeoutSec > 0) {
     timer = setTimeout(() => {
-      finish(new Error(`SFTP write timed out after ${timeoutSec}s`));
+      finish(new Error(`SFTP ${operation} timed out after ${timeoutSec}s`));
     }, timeoutSec * 1000);
   }
 
@@ -172,12 +201,7 @@ export function writeSftpOnce(
     }
     sftp = opened;
     session.on("error", finish);
-    session.writeFile(
-      remotePath,
-      content,
-      { mode: 0o600, flag: "w" },
-      (writeError) => finish(writeError ?? undefined),
-    );
+    run(session, finish);
   });
   return promise;
 }

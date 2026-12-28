@@ -7,12 +7,13 @@ import {
   mkdtempSync,
   openSync,
   readFileSync,
+  unlinkSync,
   statSync,
   writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Server as SshServer, utils, type Connection } from "ssh2";
 import type { SshProfile } from "./profiles.ts";
 import { RUNNER_SOURCE_PATH, runnerSha256 } from "./runner-install.ts";
@@ -73,6 +74,7 @@ interface SftpTestStream {
     ) => void,
   ): void;
   on(event: "CLOSE", listener: (id: number, handle: Buffer) => void): void;
+  on(event: "REMOVE", listener: (id: number, filename: string) => void): void;
 }
 
 /** One recorded channel: the constant command and the bytes sent to it. */
@@ -134,16 +136,20 @@ async function commandServer(
     recordOnly?: boolean;
     runnerSignal?: string;
     stripSudo?: boolean;
+    failWrite?: boolean;
+    failRemove?: boolean;
     respond?: (command: string) => string | undefined;
   } = {},
 ): Promise<{
   profile: SshProfile;
   execs: RecordedExec[];
   staged: Map<string, Buffer>;
+  removed: string[];
   close: () => void;
 }> {
   const { recordOnly = false, respond, runnerSignal } = options;
   const staged = new Map<string, Buffer>();
+  const removed: string[] = [];
   const execs: RecordedExec[] = [];
   const clients = new Set<Connection>();
   const server = new SshServer({ hostKeys: [TEST_HOST_KEY] }, (client) => {
@@ -219,6 +225,7 @@ async function commandServer(
           const sftp = acceptSftp() as unknown as SftpTestStream;
           // SFTPv3 status codes: SSH_FX_OK and SSH_FX_FAILURE.
           const OK = 0;
+          const NO_SUCH_FILE = 2;
           const FAILURE = 4;
           const entries = new Map<
             string,
@@ -246,7 +253,7 @@ async function commandServer(
             }
             if (entry.fd === undefined) entry.chunks.push([offset, data]);
             else writeSync(entry.fd, data, 0, data.length, offset);
-            sftp.status(id, OK);
+            sftp.status(id, options.failWrite ? FAILURE : OK);
           });
           sftp.on("CLOSE", (id, handle) => {
             const entry = entries.get(String(handle));
@@ -264,6 +271,26 @@ async function commandServer(
               entries.delete(String(handle));
             }
             sftp.status(id, OK);
+          });
+          sftp.on("REMOVE", (id, filename) => {
+            removed.push(filename);
+            if (options.failRemove) {
+              sftp.status(id, FAILURE);
+            } else if (recordOnly) {
+              sftp.status(id, staged.delete(filename) ? OK : NO_SUCH_FILE);
+            } else {
+              try {
+                unlinkSync(filename);
+                sftp.status(id, OK);
+              } catch (error) {
+                sftp.status(
+                  id,
+                  (error as NodeJS.ErrnoException).code === "ENOENT"
+                    ? NO_SUCH_FILE
+                    : FAILURE,
+                );
+              }
+            }
           });
         });
       });
@@ -283,6 +310,7 @@ async function commandServer(
     },
     execs,
     staged,
+    removed,
     close: () => {
       for (const client of clients) client.end();
       server.close();
@@ -595,14 +623,12 @@ describe("writeFile", () => {
       });
       expect(readFileSync(dest, "utf8")).toBe("managed content\n");
       expect(statSync(dest).mode & 0o7777).toBe(0o640);
-      expect(server.execs).toHaveLength(3);
+      expect(server.execs).toHaveLength(2);
       expect(server.execs[0]?.command).toBe(DIGEST_CHECK);
       expect(server.execs[1]?.command).toBe(RUNNER_INVOCATION);
-      expect(server.execs[2]?.command).toBe(RUNNER_INVOCATION);
       const install = channelRequest(server.execs[1]!);
-      const cleanup = channelRequest(server.execs[2]!);
       const staging = install.argv?.[4] ?? "";
-      expect(staging).toMatch(/^\/tmp\/lab-upload-[0-9a-f]{8}$/);
+      expect(staging).toMatch(/^\/tmp\/lab-upload-[0-9a-f-]+$/);
       expect(install.argv).toEqual([
         "install",
         "-m",
@@ -611,7 +637,7 @@ describe("writeFile", () => {
         staging,
         dest,
       ]);
-      expect(cleanup.argv).toEqual(["rm", "-f", "--", staging]);
+      expect(server.removed).toEqual([staging]);
       expect(existsSync(staging)).toBe(false);
     } finally {
       server.close();
@@ -639,9 +665,8 @@ describe("writeFile", () => {
         timeoutSec: 45,
       });
       const install = channelRequest(server.execs[1]!);
-      const cleanup = channelRequest(server.execs[2]!);
       const staging = install.argv?.[8] ?? "";
-      expect(staging).toMatch(/^\/tmp\/lab-upload-[0-9a-f]{8}$/);
+      expect(staging).toMatch(/^\/tmp\/lab-upload-[0-9a-f-]+$/);
       expect(install.argv).toEqual([
         "install",
         "-m",
@@ -654,10 +679,60 @@ describe("writeFile", () => {
         staging,
         "/etc/lab-test.conf",
       ]);
-      expect(cleanup.argv).toEqual(["rm", "-f", "--", staging]);
-      expect(server.staged.get(staging)?.toString("utf8")).toBe("content\n");
+      expect(server.removed).toEqual([staging]);
+      expect(server.staged.has(staging)).toBe(false);
     } finally {
       server.close();
     }
   });
+
+  it.each([
+    {
+      failWrite: true,
+      failRemove: false,
+      failInstall: false,
+      error: /Failure/,
+    },
+    {
+      failWrite: false,
+      failRemove: false,
+      failInstall: true,
+      error: /install/,
+    },
+    { failWrite: false, failRemove: true, failInstall: true, error: /install/ },
+    {
+      failWrite: false,
+      failRemove: true,
+      failInstall: false,
+      error: /Unable to remove staged SSH upload/,
+    },
+  ])(
+    "cleans up after upload or placement ($error)",
+    async ({ failWrite, failRemove, failInstall, error }) => {
+      const server = await commandServer({ failWrite, failRemove });
+      const dir = mkdtempSync(join(tmpdir(), "lab-ssh-"));
+      const dest = join(
+        dir,
+        ...(failInstall ? ["missing", "destination"] : ["destination"]),
+      );
+      try {
+        await expect(
+          writeFile(server.profile, dest, "staged-only-content", {
+            mode: "0600",
+            timeoutSec: 5,
+          }),
+        ).rejects.toThrow(error);
+        expect(existsSync(dest)).toBe(!failWrite && !failInstall);
+        expect(server.removed).toEqual([
+          expect.stringMatching(/^\/tmp\/lab-upload-/),
+        ]);
+        expect(existsSync(server.removed[0]!)).toBe(failRemove);
+      } finally {
+        if (failRemove && server.removed[0] && existsSync(server.removed[0])) {
+          unlinkSync(server.removed[0]);
+        }
+        server.close();
+      }
+    },
+  );
 });
