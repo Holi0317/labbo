@@ -2,7 +2,7 @@
 """Offswamp remote runner: one structured request, executed without a shell.
 
 The controller installs this file on the target and verifies it by sha256
-before use (design/remote-execution.md). Every invocation then sends a
+before use (docs/design/remote-execution.md). Every invocation then sends a
 constant command string, ``python3 <runner path>``, and carries all dynamic
 data on the channel instead of in shell source.
 
@@ -55,7 +55,7 @@ MAX_REQUEST_BYTES = 16 * 1024 * 1024
 
 # The base environment is built, not inherited: sudo resets the environment,
 # so an inherited base would change HOME and PATH silently between a
-# privileged and an unprivileged profile (design/remote-execution.md).
+# privileged and an unprivileged profile (docs/design/remote-execution.md).
 BASE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 BASE_LANG = "C.UTF-8"
 # The argv word the controller uses as the placeholder for the staged

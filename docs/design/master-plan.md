@@ -203,7 +203,7 @@ service is deployed, reachable, monitored, and backed up (where applicable).
   converged by `machine-storage` (workflow) between bootstrap and the apps
   (`nextcloud` job depends on it). Backups (lab-qc4.12) target the box over
   SFTP without a mount; a dedicated sub-account is recommended there.
-  Found during lab-6td.6; see `design/opencloud-vs-nextcloud.md`.
+  Found during lab-6td.6; see [OpenCloud vs Nextcloud](./opencloud-vs-nextcloud.md).
 - **Storage management:** journald is capped at 512 MB, apt cache is
   auto-cleaned weekly, systemd-coredump is capped at 1 GB, and dangling
   container images are pruned weekly. Container image pulls for `docker.io`

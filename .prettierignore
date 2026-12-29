@@ -2,7 +2,6 @@
 .restate/
 packages/
 docs/
-design/
 files/
 deno.json
 pnpm-lock.yaml

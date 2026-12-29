@@ -48,7 +48,7 @@ Stack and decisions (POC = `lab-vwd.1`):
   connection establishment, independently of the command timeout. Commands
   take a step with `run: { argv }` for a direct program or `run: { script }`
   for staged source. The SSH profile alone controls whether the runner uses `sudo -n`.
-  See [remote execution](design/remote-execution.md) for step options and
+  See [remote execution](docs/design/remote-execution.md) for step options and
   deployment changes.
 - **State**: the restate journal and all durable state live under `.restate/`
   (gitignored). Virtual-object KV state will be treated as per-instance state

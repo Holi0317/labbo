@@ -143,7 +143,7 @@ storage for everything including metadata — it has no such roadmap today.
 Unchanged from before, now pointing at the real service instead of a future
 deployment: public host `nextcloud.holi0317.net`, tailnet `svc:nextcloud`,
 containers `nextcloud-web`, `nextcloud-fpm`, `nextcloud-cron`; network
-`nextcloud.network` joined to `ingress.network` per `design/ingress.md`.
+`nextcloud.network` joined to `ingress.network` per [ingress](./ingress.md).
 
 ## Follow-up
 

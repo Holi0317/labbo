@@ -6,7 +6,7 @@ A **workflow** coordinates resources to deploy an application or a machine.
 
 Model definitions live in `src/resource/`, instance declarations and workflows
 in `src/app/`. Register each Restate service in `src/worker.ts`. The shared
-model API is [`defineModel`](../src/runtime/model.ts).
+model API is [`defineModel`](../../src/runtime/model.ts).
 
 Resource-applying workflows declare models through `defineWorkflow`; the
 workflow name owns the resulting inventory, regardless of run ID or parent.
@@ -43,11 +43,11 @@ recreated. Use stable keys and do not reuse an address for a different target.
 Managing a property of an object does not imply ownership of the whole object.
 Two examples use the same `SystemdUnit` model:
 
-- [`journaldUnit`](../src/app/machine/units.ts) declares that
+- [`journaldUnit`](../../src/app/machine/units.ts) declares that
   `systemd-journald.service` should be running on `athena`. The OS supplies the
   unit file. The workflow neither supplies content nor manages enablement.
   Withdrawing this assertion does not mean “stop journald”.
-- [Grafana](../src/app/grafana/container.ts) supplies `grafana.container`,
+- [Grafana](../../src/app/grafana/container.ts) supplies `grafana.container`,
   enables it and requests a running service. The Quadlet source, generated
   `grafana.service` and enablement links are related. The database, mounted
   secrets and networks are separate resources, not artifacts of the unit.
@@ -344,7 +344,7 @@ this query to decide what a workflow may delete.
 ### Safe persistence and replay
 
 Object KV is retained indefinitely. Require `snapshotSpec` to project only
-safe fields. For example, [`File`](../src/resource/file/service.ts) retains a content
+safe fields. For example, [`File`](../../src/resource/file/service.ts) retains a content
 digest rather than the content. Use `snapshotApplyResult` for sensitive result
 fields and `snapshotError` to sanitize diagnostics. Keep credentials and raw
 secret-bearing content out of observations, logs and errors as well.
@@ -369,7 +369,7 @@ flow. Await a prerequisite before applying its consumer. Run only independent
 branches concurrently. An earlier call is not necessarily a dependency, and a
 dependency does not imply permission to delete the prerequisite.
 
-For example, [`AppGrafana`](../src/app/grafana/workflow.ts) uses the OIDC
+For example, [`AppGrafana`](../../src/app/grafana/workflow.ts) uses the OIDC
 client ID to build its configuration and applies both Podman secrets before
 starting the Quadlet. Applying the same unit again to restart it acts on the
 same instance. A secret may still have other consumers even after Grafana has
@@ -475,7 +475,7 @@ reconciles. An override neither transfers ownership nor grants deletion rights.
 
 ### Systemd and Quadlet
 
-[`SystemdUnit`](../src/resource/systemd/unit.ts) handles raw units and Quadlet
+[`SystemdUnit`](../../src/resource/systemd/unit.ts) handles raw units and Quadlet
 sources. A key can be a unit name or an absolute source path. A named raw
 unit maps to `/etc/systemd/system`; a named Quadlet maps to
 `/etc/containers/systemd`. The generated service name may differ from the
@@ -492,7 +492,7 @@ the database owner. It does not rewrite unrelated ownership or ACLs. Dropping
 a role does not implicitly drop its objects. The bootstrap `postgres` database
 cannot be destroyed through the model.
 
-[`AppPostgres`](../src/app/postgres/workflow.ts) waits for the container's
+[`AppPostgres`](../../src/app/postgres/workflow.ts) waits for the container's
 readiness gate before adopting the bootstrap role and database. Container
 environment variables initialize an empty cluster; the role model converges
 live passwords. A `PodmanSecret` may use the same credential reference, but
@@ -503,7 +503,7 @@ Refresh checks existence, not password equality.
 
 ### Valkey
 
-[`AppValkey`](../src/app/valkey/workflow.ts) prepares persistent storage and
+[`AppValkey`](../../src/app/valkey/workflow.ts) prepares persistent storage and
 the private network, starts the container, converges the default ACL user and
 checks readiness. `ValkeyUser` manages one ACL user. The model authenticates
 over the container-local Unix socket, compares password hashes and persists
