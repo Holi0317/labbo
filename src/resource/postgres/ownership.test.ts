@@ -6,7 +6,8 @@ import { postgresRole } from "./role.ts";
 
 const fingerprint = `SHA256:${"a".repeat(43)}`;
 const password = "test-role-password";
-vi.mock("../ssh/profiles.ts", () => ({
+vi.mock("../ssh/profiles.ts", async (importOriginal) => ({
+  ...(await importOriginal()),
   sshProfileRegistry: {
     defaultName: () => "primary",
     resolve: (name: string) => ({

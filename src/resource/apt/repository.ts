@@ -8,6 +8,7 @@ import {
   identifyFile,
   removeFile,
 } from "../file/service.ts";
+import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget, type SshTarget } from "../ssh/service.ts";
 import { resolveSshPin } from "../ssh/target.ts";
 
@@ -23,7 +24,7 @@ const LIST_NAME_RE = /^[a-z0-9][a-z0-9._-]*$/;
 const SIGNING_PATH_RE =
   /^\/(?:etc\/apt\/keyrings|usr\/share\/keyrings)\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:gpg|asc)$/;
 const cleanupSpec = z.strictObject({
-  ssh: z.string().min(1),
+  ssh: SshProfileNameSchema,
   identity: FileIdentitySchema,
 });
 const HTTP_URL_RE = /^https:\/\/\S+$/;
@@ -58,7 +59,7 @@ const SuiteSchema = z
 
 export const AptRepositorySpecSchema = z.strictObject({
   /** Name of the SSH connection profile. */
-  ssh: z.string().min(1).optional(),
+  ssh: SshProfileNameSchema.optional(),
   /** Source file name this repository owns, under /etc/apt/sources.list.d. */
   name: z.string().min(1).max(100).regex(LIST_NAME_RE),
   /** Repository URIs; each pairs with every suite. */

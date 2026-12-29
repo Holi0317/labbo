@@ -52,15 +52,18 @@ const SshProfileSchema = z.strictObject({
 
 export type SshProfile = z.infer<typeof SshProfileSchema>;
 
+/** Registry name of a configured SSH connection profile. */
+export const SshProfileNameSchema = z.string().min(1);
+
 /** One named connection profile in the configuration file. */
 const SshProfileEntrySchema = SshProfileSchema.extend({
-  name: z.string().min(1),
+  name: SshProfileNameSchema,
 });
 
 /** Shape of the SSH configuration file. */
 export const SshConfigSchema = z.strictObject({
   /** Profile used by models that do not name one. */
-  defaultProfile: z.string().min(1),
+  defaultProfile: SshProfileNameSchema,
   profiles: z.array(SshProfileEntrySchema).min(1),
 });
 

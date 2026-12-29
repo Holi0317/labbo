@@ -9,13 +9,14 @@ import {
   type ModelContext,
 } from "../../runtime/model.ts";
 import type { DestroyResult } from "../../runtime/ownership.ts";
-import { SecretRefSchema, secretStore } from "../../secrets/store.ts";
+import { SecretReferencesSchema, secretStore } from "../../secrets/store.ts";
 import { resolveSecretTemplate } from "../../template/render.ts";
 import * as zu from "../../zod-utils/index.ts";
 import {
   parseUnblockedResult,
-  RemoteBlockedResultSchema,
+  RemoteRemovalResultSchema,
 } from "../remote-result.ts";
+import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget } from "../ssh/service.ts";
 import type { SshStepInput } from "../ssh/step.ts";
 import { FileModeSchema, GidSchema, UidSchema } from "../ssh/unix.ts";
@@ -54,12 +55,8 @@ const writeResult = z.strictObject({
 const identityResult = writeResult.extend({
   file: writeResult.shape.file.nullable(),
 });
-const removeResult = z.union([
-  RemoteBlockedResultSchema,
-  z.strictObject({ outcome: z.enum(["removed", "alreadyAbsent"]) }),
-]);
 const cleanupSpec = z.strictObject({
-  ssh: z.string().min(1),
+  ssh: SshProfileNameSchema,
   identity: FileIdentitySchema,
 });
 
@@ -77,9 +74,9 @@ function command(
 
 const fileMetadataSchema = z.strictObject({
   /** Logical references keyed by secret placeholder name. */
-  secretReferences: z.record(z.string().min(1), SecretRefSchema).optional(),
+  secretReferences: SecretReferencesSchema.optional(),
   /** Name of the SSH connection profile. */
-  ssh: z.string().min(1).optional(),
+  ssh: SshProfileNameSchema.optional(),
   mode: FileModeSchema.optional(),
   /**
    * Numeric remote user ID of the written file.
@@ -190,7 +187,7 @@ export async function removeFile(
   const result = await sshTarget(ctx, spec.ssh).exec(
     command(key, "remove", { IDENTITY: spec.identity }),
   );
-  const parsed = removeResult.parse(JSON.parse(result.stdout));
+  const parsed = RemoteRemovalResultSchema.parse(JSON.parse(result.stdout));
   return parsed.outcome === "blocked" ? parsed : { outcome: parsed.outcome };
 }
 

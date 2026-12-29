@@ -9,7 +9,8 @@ import {
   type AptRepositorySpec,
 } from "./repository.ts";
 
-vi.mock("../ssh/profiles.ts", () => ({
+vi.mock("../ssh/profiles.ts", async (importOriginal) => ({
+  ...(await importOriginal()),
   sshProfileRegistry: {
     defaultName: () => "athena",
     resolve: (name: string) => ({ hostKeyFingerprint: `fingerprint:${name}` }),

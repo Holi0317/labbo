@@ -2,12 +2,14 @@ import * as restate from "@restatedev/restate-sdk";
 import * as z from "zod";
 import { defineModel } from "../../runtime/model.ts";
 import {
+  SecretReferencesSchema,
   SecretRefSchema,
   secretStore,
   type SecretStore,
 } from "../../secrets/store.ts";
 import { resolveSecretTemplate } from "../../template/render.ts";
 import {
+  SshProfileNameSchema,
   sshProfileRegistry,
   type SshProfile,
   type SshProfileRegistry,
@@ -38,7 +40,7 @@ import {
 /** Spec of the model: the name of the configured connection profile. */
 export const SshSpecSchema = z.strictObject({
   /** Name of the configured connection profile. */
-  profile: z.string().min(1),
+  profile: SshProfileNameSchema,
 });
 
 export type SshSpec = z.input<typeof SshSpecSchema>;
@@ -55,7 +57,7 @@ export const SshPipeArgsSchema = SshStepSchema.extend({
     z.strictObject({
       text: z.string(),
       /** Logical references for {{secret:name}} placeholders in text. */
-      secretReferences: z.record(z.string().min(1), SecretRefSchema).optional(),
+      secretReferences: SecretReferencesSchema.optional(),
     }),
   ]),
 });
@@ -69,7 +71,7 @@ export const SshWriteFileArgsSchema = SshWriteFileOptionsSchema.extend({
   /** File content, written as UTF-8; may contain {{secret:name}} placeholders. */
   content: z.string(),
   /** Logical references keyed by secret placeholder name. */
-  secretReferences: z.record(z.string().min(1), SecretRefSchema).optional(),
+  secretReferences: SecretReferencesSchema.optional(),
 });
 
 export type SshWriteFileArgs = z.input<typeof SshWriteFileArgsSchema>;

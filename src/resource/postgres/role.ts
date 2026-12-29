@@ -3,6 +3,7 @@ import * as z from "zod";
 import { defineModel, modelErrorMessage } from "../../runtime/model.ts";
 import { withSecret } from "../../secrets/restate.ts";
 import { SecretRefSchema } from "../../secrets/store.ts";
+import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import {
   execPsql,
   pgIdent,
@@ -98,7 +99,7 @@ type RoleInspection = z.output<typeof RoleCatalogSchema>;
 type RoleRow = NonNullable<RoleInspection["row"]>;
 
 const RoleDestroySpec = z.strictObject({
-  ssh: z.string().min(1),
+  ssh: SshProfileNameSchema,
   containerName: z.string().min(1),
   roleName: RoleNameSchema,
   identity: PostgresIdentity,

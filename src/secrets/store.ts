@@ -7,6 +7,12 @@ export const SecretRefSchema = z
   .regex(/^[a-z0-9]+(?:[-/][a-z0-9]+)*$/);
 export type SecretRef = z.infer<typeof SecretRefSchema>;
 
+/** Logical secret references keyed by placeholder name. */
+export const SecretReferencesSchema = z.record(
+  z.string().min(1),
+  SecretRefSchema,
+);
+
 export type SecretMetadata = Readonly<Record<string, string>>;
 
 /** Worker-local operations. Call only inside the consuming activity. */

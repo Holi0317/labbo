@@ -6,6 +6,7 @@ import {
   type ModelContext,
 } from "../../runtime/model.ts";
 import * as zu from "../../zod-utils/index.ts";
+import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import {
   sshTarget,
   type SshExecResult,
@@ -15,7 +16,7 @@ import { configuredSshProfile } from "../ssh/target.ts";
 
 export const PostgresTargetSpecSchema = z.strictObject({
   /** Name of the SSH connection profile. */
-  ssh: z.string().min(1).optional(),
+  ssh: SshProfileNameSchema.optional(),
   /** Per-command timeout passed to the SSH model. */
   timeoutSeconds: z.number().int().positive().default(300),
   /** Name of the running PostgreSQL container. */

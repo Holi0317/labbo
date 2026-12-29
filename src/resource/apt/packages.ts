@@ -1,6 +1,7 @@
 import { TerminalError } from "@restatedev/restate-sdk";
 import * as z from "zod";
 import { defineModel, modelErrorMessage } from "../../runtime/model.ts";
+import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget, type SshTarget } from "../ssh/service.ts";
 import { configuredSshProfile } from "../ssh/target.ts";
 
@@ -23,7 +24,7 @@ const PackageNameSchema = z
 
 export const AptPackagesSpecSchema = z.strictObject({
   /** Name of the SSH connection profile. */
-  ssh: z.string().min(1).optional(),
+  ssh: SshProfileNameSchema.optional(),
   /** Deb packages that must be installed. */
   packages: z.array(PackageNameSchema).min(1).max(100),
 });

@@ -3,6 +3,7 @@ import * as z from "zod";
 import { defineModel } from "../../runtime/model.ts";
 import { removeFile } from "../file/service.ts";
 import type { DestroyResult } from "../../runtime/ownership.ts";
+import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget } from "../ssh/service.ts";
 import {
   activateConfig,
@@ -40,7 +41,7 @@ const CaddyConfigSpecSchema = ConfigGlobalArgumentsSchema.omit({
   inventory: true,
   remote: true,
   timeoutSeconds: true,
-}).extend({ ssh: z.string().min(1).optional() });
+}).extend({ ssh: SshProfileNameSchema.optional() });
 export type CaddyConfigSpec = z.input<typeof CaddyConfigSpecSchema>;
 
 const MigrationArgs = z.strictObject({ migrate: InventorySchema.optional() });

@@ -5,7 +5,8 @@ import * as z from "zod";
 import { sha256 } from "../../common/checksum.ts";
 import { defineModel, modelErrorMessage } from "../../runtime/model.ts";
 import type { DestroyResult } from "../../runtime/ownership.ts";
-import { SecretRefSchema } from "../../secrets/store.ts";
+import { SecretReferencesSchema } from "../../secrets/store.ts";
+import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget, type SshTarget } from "../ssh/service.ts";
 import { resolveSshPin } from "../ssh/target.ts";
 import {
@@ -60,7 +61,7 @@ const LayoutSchema = z.strictObject({
 });
 /** Artifacts bound for retirement, without unit contents or secret references. */
 const UnitDestroySpec = LayoutSchema.extend({
-  ssh: z.string().min(1),
+  ssh: SshProfileNameSchema,
   identity: FileIdentitySchema,
   links: z.array(LinkSchema),
   network: NetworkProof.optional(),
@@ -76,9 +77,9 @@ export const SystemdUnitSpecSchema = z.strictObject({
   /** Omit for an externally supplied unit, e.g. a package's static service. */
   content: z.string().optional(),
   /** Logical references keyed by secret placeholder name. */
-  secretReferences: z.record(z.string().min(1), SecretRefSchema).optional(),
+  secretReferences: SecretReferencesSchema.optional(),
   /** Name of the SSH connection profile. */
-  ssh: z.string().min(1).optional(),
+  ssh: SshProfileNameSchema.optional(),
   /** systemctl target; default derives from the key per generator mapping. */
   serviceUnit: z.string().optional(),
   /** Desired systemd enablement; undefined leaves enablement unmanaged. */

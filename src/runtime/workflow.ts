@@ -3,6 +3,7 @@ import * as z from "zod";
 import { sshTarget, type SshTarget } from "../resource/ssh/service.ts";
 import { modelErrorMessage } from "./model.ts";
 import {
+  AuditReasonSchema,
   TransferInput,
   type ClaimStatus,
   type DestroyReceipt,
@@ -144,7 +145,7 @@ const destroyInput = generationInput.extend({ confirm: z.string() });
 const handoffInput = generationInput.extend({
   model: z.string().min(1),
   key: z.string().min(1),
-  reason: z.string().trim().min(1).max(500),
+  reason: AuditReasonSchema,
 });
 const ownerTransferInput = TransferInput.extend({
   model: z.string().min(1),

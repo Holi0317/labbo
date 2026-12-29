@@ -9,6 +9,9 @@ const STATE_KEY = "resource/ownership";
 const Version = z.int().positive();
 const Owner = z.string().trim().min(1);
 
+/** A short audit reason, not a channel for credentials or command output. */
+export const AuditReasonSchema = z.string().trim().min(1).max(500);
+
 export const ManagedApplyInput = z.strictObject({
   owner: Owner,
   expectedVersion: Version.nullable(),
@@ -22,15 +25,14 @@ export const RetirementInput = z.strictObject({
 });
 
 export const HandoffInput = RetirementInput.extend({
-  reason: z.string().trim().min(1).max(500),
+  reason: AuditReasonSchema,
 });
 
 export const TransferInput = RetirementInput.extend({ to: Owner });
 export type TransferRequest = z.output<typeof TransferInput>;
 
 export const OverrideInput = RetirementInput.extend({
-  // An audit reason, not a channel for credentials or command output.
-  reason: z.string().trim().min(1).max(500),
+  reason: AuditReasonSchema,
   input: z.unknown(),
 });
 

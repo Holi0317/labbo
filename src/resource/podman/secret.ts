@@ -7,8 +7,9 @@ import { verifySecretRef } from "../../secrets/restate.ts";
 import { SecretRefSchema } from "../../secrets/store.ts";
 import {
   parseUnblockedResult,
-  RemoteBlockedResultSchema,
+  RemoteRemovalResultSchema,
 } from "../remote-result.ts";
+import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget } from "../ssh/service.ts";
 import type { SshStepInput } from "../ssh/step.ts";
 import { resolveSshPin } from "../ssh/target.ts";
@@ -29,7 +30,7 @@ const secretIdSchema = z.string().regex(/^[0-9a-f]{25}$/);
 const storeSchema = z.string().regex(/^\d+:\/[^\r\n]*$/);
 const targetSchema = z.tuple([z.string().min(1), storeSchema]);
 const bindingSchema = z.strictObject({
-  ssh: z.string().min(1),
+  ssh: SshProfileNameSchema,
   secretId: secretIdSchema,
 });
 const probeSchema = z.strictObject({
@@ -40,10 +41,6 @@ const appliedSchema = z.strictObject({
   secretId: secretIdSchema,
   created: z.boolean(),
 });
-const removalSchema = z.union([
-  RemoteBlockedResultSchema,
-  z.strictObject({ outcome: z.enum(["removed", "alreadyAbsent"]) }),
-]);
 
 function operation(
   key: string,
@@ -83,13 +80,13 @@ async function remove(
   );
   if (result.exitCode !== 0)
     throw new Error(`Podman secret removal failed: ${result.stderr.trim()}`);
-  return removalSchema.parse(JSON.parse(result.stdout));
+  return RemoteRemovalResultSchema.parse(JSON.parse(result.stdout));
 }
 
 export const PodmanSecretSpecSchema = z.strictObject({
   secretRef: SecretRefSchema,
   /** Name of the SSH connection profile. */
-  ssh: z.string().min(1).optional(),
+  ssh: SshProfileNameSchema.optional(),
   // The value is recoverable from the secret store.
   preventDestroy: z.boolean().default(false),
 });

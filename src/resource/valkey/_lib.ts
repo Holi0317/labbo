@@ -2,6 +2,7 @@ import { TerminalError } from "@restatedev/restate-sdk";
 import * as z from "zod";
 import type { ExclusiveHandlerContext } from "../../runtime/model.ts";
 import * as zu from "../../zod-utils/index.ts";
+import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget } from "../ssh/service.ts";
 import { configuredSshProfile } from "../ssh/target.ts";
 
@@ -9,7 +10,7 @@ import { configuredSshProfile } from "../ssh/target.ts";
 
 export const ValkeyTargetSpecSchema = z.strictObject({
   /** Name of the SSH connection profile. */
-  ssh: z.string().min(1).optional(),
+  ssh: SshProfileNameSchema.optional(),
   /** Per-command timeout passed to the SSH model. */
   timeoutSeconds: z.number().int().positive().default(120),
   /** Name of the running Valkey container. */
