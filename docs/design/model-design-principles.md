@@ -41,7 +41,7 @@ server to contact or whether an application with the same name has been
 recreated. Use stable keys and do not reuse an address for a different target.
 
 Managing a property of an object does not imply ownership of the whole object.
-Two examples use the same `SystemdUnit` model:
+Two examples use the same [`SystemdUnit`](../../src/resource/systemd/unit.ts) model:
 
 - [`journaldUnit`](../../src/app/machine/units.ts) declares that
   `systemd-journald.service` should be running on `athena`. The OS supplies the
@@ -81,15 +81,9 @@ of ownership. Unknown ownership blocks cleanup; it is not an external binding.
 `refresh`, `apply`, `destroy`, `status`, and the managed lifecycle routes are
 reserved.
 
-A workflow addresses the resource by key and supplies an explicit spec:
-
-```ts
-await ctx.objectClient(systemdUnit, journaldUnit.key).apply({
-  spec: journaldUnit.spec,
-  action: "restart",
-  force: true,
-});
-```
+A workflow can request a one-off action on a declared resource. For example,
+[machine bootstrap](../../src/app/machine/bootstrap.ts) restarts journald
+through the [unit helper](../../src/app/unit.ts) after applying its drop-in.
 
 Handlers receive `{ ctx, key, spec, args }`. The wire input is strictly
 validated as `{ spec, ...args }`. A method declares its own `args` schema;
@@ -117,14 +111,6 @@ existing path does not grant deletion rights. Paths through symlinks and files
 with multiple hard links are refused. Coordinate separately with anything that
 writes the same path outside the File model.
 
-For `SystemdUnit`, a process-only declaration can be forgotten without
-stopping or disabling the unit. Owned retirement checks the source and
-running unit identity, stops the unit, removes only its recorded enablement
-links, and verifies absence after daemon reload. It does not use
-`systemctl disable` to remove additional links or follow `Also=`. The default
-source protection remains in effect. Quadlet networks remain blocked until
-live consumer checks are available.
-
 `overrideApply` uses the same claim coordinates plus the apply `input` and an
 audit reason. It is reserved for operators with trusted worker ingress access.
 It advances the version and freezes cleanup even if the override reports
@@ -139,11 +125,8 @@ after mutation. Calling the same exclusive object through a Restate client
 would deadlock.
 
 Put durable intent in `spec` and invocation-specific controls in method
-arguments. For `SystemdUnit`, omitting `enabled` or `state` leaves that
-property unmanaged. `enabled: false` means ensure disabled; `state: "stopped"`
-means ensure inactive. Neither means “skip this step”. A restart is a one-time
-action. `force` allows that action even if the definition did not change;
-it does not authorize deleting the unit.
+arguments. For example, `state: "running"` keeps a unit active; it doesn't
+restart an already running service to pick up a new definition.
 
 ### Claims and partial progress
 
@@ -475,13 +458,16 @@ reconciles. An override neither transfers ownership nor grants deletion rights.
 
 ### Systemd and Quadlet
 
-[`SystemdUnit`](../../src/resource/systemd/unit.ts) handles raw units and Quadlet
-sources. A key can be a unit name or an absolute source path. A named raw
-unit maps to `/etc/systemd/system`; a named Quadlet maps to
-`/etc/containers/systemd`. The generated service name may differ from the
-source: `ingress.network` becomes `ingress-network.service`. Use the model's
-mapping and any `serviceUnit` override rather than guessing from the suffix.
-Quadlet enablement also depends on the source's `WantedBy` targets.
+Use `SystemdUnit` for both raw units and Quadlets. The key identifies the
+source, not the generated service. For example, [Caddy](../../src/app/caddy/container.ts)
+uses `Network=ingress.network` in the container definition but depends on
+`ingress-network.service` in `[Unit]`.
+
+Forgetting a process-only assertion leaves the unit untouched. Retiring a
+managed Quadlet network requires more than ownership of its source: the
+[host-side check](../../src/resource/systemd/quadlet-network.py) verifies
+the Podman network's identity and checks installed declarations and live
+consumers immediately before removal.
 
 ### PostgreSQL and Podman secrets
 

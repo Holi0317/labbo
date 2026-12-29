@@ -1,32 +1,35 @@
-Homelab setup. Basically ideas from ansible + terraform ideas, but implemented
-in typescript and restate.
+Homelab setup. Basically ideas from ansible + terraform ideas, but implemented in typescript and restate.
 
 # Known issues
 
 - SSH goes through tailscale and might timeout. If that is the case, pause the
-  work and let user go through manual login before continue
-- Secrets are stored in 1password via `op` cli. If read timeout, pause the round
-  and ask user to go through manual approval
-- `op whoami` might show account not signed in. That is because vault is locked
-  and needs user approve in separate popup UI. The `op` setup isn't broken.
+  work and ask user go through manual login before continue
 
-# Writing remote commands
+# Where to look for documentations
 
-- Remote commands follow the GitHub Actions step model (`run:` / `env:`):
-  argv mode (`string[]`) for one program with no shell; script mode
-  (`{ script }`) takes a constant script whose parameters ride in
-  `shell.env`, never interpolated into the script source. Scripts run
-  through `bash --noprofile --norc -e -o pipefail` on a staged file by
-  default: a failing command fails the script, and cleanup uses
-  `trap … EXIT` rather than `rc=$?` dances. Secrets and bulk data go on
-  stdin.
-- See `design/remote-execution.md` for the transport rules and the full
-  mapping.
+- Model development: See `./docs/design/model-design-principles.md` before adding or changing resource models
+- Remote execution / ssh: See `./docs/design/remote-execution.md`
+- Other topic might have guidance under `./docs/design` as well
+- For planning, use beads instead of writing down separate markdown files
+
+## Writing documentations
+
+- Use concise words
+- Prefer colocation: Write next to the code if possible. If it needs to get referred often, put them under docs/
+- Control what directories docs/ have. If it doesn't exist, ask if we really need that new section
+- Do not update AGENTS.md. This file is for human to write. But you can suggest changes
+- Comments are for non-obvious cases or solutions. Avoid writing behavior from code as comments
+- If the behavior is pretty obvious, no code comment are acceptable
 
 # Secrets
 
 Do not read `mise.local.toml` or `OP_SERVICE_ACCOUNT_TOKEN` env. You can use it
 but never leak it to transcript.
+
+Agent can use `op` cli and it should be authenticated with the service account.
+You should only have access to `homelab` vault only.
+
+For detailed secret design, see `./docs/design/secret-store.md`.
 
 # Working with zod schema
 

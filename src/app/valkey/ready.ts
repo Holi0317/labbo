@@ -1,11 +1,8 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
 /**
- * Instance port of models/apps/valkey/ready.yaml — oneshot readiness gate
- * that blocks until an authenticated PING answers. The unit has no
- * [Install] section, so enablement stays unmanaged: systemctl leaves it
- * static, and the swamp model's enabled: true was an acknowledged no-op.
- * state: running is the real gate.
+ * Starting this static oneshot waits for an authenticated PONG. With
+ * RemainAfterExit, starting an already active unit does not repeat the probe.
  */
 export const ready: SystemdUnitResource = {
   key: "valkey-ready.service",

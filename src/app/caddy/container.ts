@@ -1,10 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/caddy/container.yaml — the caddy quadlet
- * (public ingress container). Restart action is a process decision made in
- * the workflow, mirroring swamp's separate apply/restart methods.
- */
 export const container: SystemdUnitResource = {
   key: "caddy.container",
   spec: {

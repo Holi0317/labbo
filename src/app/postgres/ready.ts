@@ -1,12 +1,8 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
 /**
- * Instance port of models/apps/postgres/ready.yaml — oneshot readiness gate
- * between the container and the bootstrap role/database adoption. The unit
- * has no [Install] section, so enablement stays unmanaged: systemctl leaves
- * it static, and the swamp model's enabled: true was an acknowledged no-op.
- * state: running is the real gate — starting this oneshot blocks until
- * pg_isready succeeds inside the container.
+ * Starting this static oneshot waits for pg_isready. With RemainAfterExit,
+ * starting an already active unit does not probe the database again.
  */
 export const ready: SystemdUnitResource = {
   key: "postgres-ready.service",

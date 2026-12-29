@@ -1,11 +1,6 @@
 import type { FileResource } from "../../resource/file/service.ts";
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/caddy/image-build.yaml — the .build quadlet
- * plus its build-context file (swamp's copy+install workflow steps become a
- * File instance the kind diffs automatically).
- */
 // The build is a oneshot, so the workflow forces a restart instead of
 // declaring a continuously running desired state.
 export const imageBuild: SystemdUnitResource = {

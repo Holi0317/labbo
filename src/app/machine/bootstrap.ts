@@ -32,19 +32,9 @@ export interface RunSummary {
   configFilesChanged: string[];
   /** Unit names of the directory-prep and prune units this run changed. */
   unitsChanged: string[];
-  /** True when systemd-journald was restarted (swamp restart parity). */
   journaldRestarted: boolean;
 }
 
-/**
- * Port of workflows/workflow-machine-bootstrap.yaml: the tailscale apt
- * repository (the swamp os-codename data model folded into the repository
- * resource), the base package set, the persistent storage mount, the base
- * OS config files with their drop-in directories, the podman prune pair,
- * the journald size limit with its explicit restart, and the Ghostty
- * terminfo entry. Steps run in the swamp dependency order. Journald is
- * restarted and terminfo is recompiled on every run.
- */
 export const machineBootstrap = defineWorkflow({
   name: "MachineBootstrap",
   run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {
@@ -80,6 +70,7 @@ export const machineBootstrap = defineWorkflow({
     if (pruneService.changed) unitsChanged.push(podmanPruneService.key);
     if (pruneTimer.changed) unitsChanged.push(podmanPruneTimer.key);
 
+    // The drop-in can change without changing journald's own unit file.
     const journald = await unit(scope, journaldUnit, {
       action: "restart",
       force: true,

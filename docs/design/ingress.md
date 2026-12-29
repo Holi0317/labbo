@@ -186,44 +186,14 @@ choice.
 
 ## Caddy Quadlet
 
-Caddy is managed as a rootful system Quadlet through
-`@holi0317/systemd/quadlet`.
+[`AppCaddy`](../../src/app/caddy/workflow.ts) applies the [network](../../src/app/caddy/network.ts),
+[image build](../../src/app/caddy/image-build.ts) and [container](../../src/app/caddy/container.ts)
+through [`SystemdUnit`](../../src/resource/systemd/unit.ts).
 
-The planned container has:
-
-- public host ports `80` and `443`;
-- a persistent `/data` directory for certificates and Caddy state;
-- a persistent `/config` directory;
-- a read-only bind mount of a host configuration directory;
-- no public admin API port;
-- a systemd `ExecReload` that invokes `podman exec` to reload Caddy;
-
-Conceptually:
-
-```ini
-[Container]
-Image=docker.io/library/caddy:2.11.4-alpine
-ContainerName=caddy
-Network=ingress.network
-PublishPort=80:80
-PublishPort=443:443
-Volume=/srv/persistent/caddy/data:/data:Z
-Volume=/srv/persistent/caddy/config:/etc/caddy:ro,Z
-Exec=caddy run --config /etc/caddy/caddy.json
-
-[Service]
-ExecReload=/usr/bin/podman exec caddy caddy reload --config /etc/caddy/caddy.json
-```
-
-`ExecReload` causes systemd to run `podman exec` inside the existing
-container. The operational command is therefore:
-
-```sh
-systemctl reload caddy.service
-```
-
-A systemd `daemon-reload` is only required when the Quadlet source changes. A
-normal Caddy configuration update must not restart the container.
+`systemctl daemon-reload` updates systemd's view of the Quadlet, not the
+running container. For configuration changes, `systemctl reload caddy.service`
+runs `caddy reload` inside the container. To pick up a new image, run
+`AppCaddy` with `restartContainer: true`.
 
 ## Configuration deployment
 
@@ -510,8 +480,8 @@ for `go.<tailnet-name>.ts.net`, not `go`.
 The eventual implementation should preserve these boundaries:
 
 ```text
-@holi0317/systemd/quadlet
-  owns Caddy and Podman network lifecycle
+SystemdUnit
+  manages the Caddy container, image build and network as separate Quadlets
 
 Cloudflare DNS/DDNS model
   owns explicit dynamic A/AAAA updates and record verification
@@ -612,7 +582,6 @@ This design does not initially provide:
 - [Repository master plan](./master-plan.md)
 - [Model design principles](./model-design-principles.md)
 - [Shared remote execution](./remote-execution.md)
-- [Systemd model family](./systemd-extension.md)
 - [Caddy reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 - [Caddy configuration API](https://caddyserver.com/docs/api)
 - [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)

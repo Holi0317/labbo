@@ -16,19 +16,6 @@ import {
 } from "../file/service.ts";
 import { parseSystemctlShow } from "./properties.ts";
 
-/**
- * Systemd unit resource kind: converge a unit file and manage its service.
- * One kind covers plain .service files and quadlet-generated units
- * (ingress.network -> ingress-network.service, caddy.container ->
- * caddy.service, NAME.build -> NAME-build.service). Object key = deployed
- * unit name, or an absolute unit path for a file outside the standard system
- * directories.
- *
- * Port of the swamp-era @holi0317/systemd unit/quadlet apply semantics the
- * app chains rely on: upload -> daemon-reload -> enablement -> desired state,
- * plus explicit start/restart/reload process actions.
- */
-
 const PREVENT_DESTROY_DEFAULT = true;
 const UNIT_NAME_RE = /^[A-Za-z0-9:._\\-]+(?:@[A-Za-z0-9:._\\-]*)?$/;
 const QUADLET_EXTENSIONS: Record<string, true> = {
@@ -49,6 +36,8 @@ const NETWORK_SCRIPT = readFileSync(
   new URL("./quadlet-network.py", import.meta.url),
   "utf8",
 );
+
+/** Identifies the Podman network created by a managed apply, not just its source. */
 const NetworkProof = z.strictObject({
   name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/),
   id: z.string().regex(/^[a-f0-9]{64}$/),
@@ -57,16 +46,19 @@ const NetworkProof = z.strictObject({
     .regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)$/),
   marker: z.string().regex(/^[a-f0-9]{64}$/),
 });
+/** A recreated symlink can have the same path and target but a new identity. */
 const LinkSchema = z.strictObject({
   path: z.string(),
   target: z.string().nullable(),
   identity: FileIdentitySchema,
 });
+/** The source we write, the unit we control and the file systemd loaded. */
 const LayoutSchema = z.strictObject({
   source: z.string(),
   service: z.string(),
   fragment: z.string(),
 });
+/** Artifacts bound for retirement, without unit contents or secret references. */
 const UnitDestroySpec = LayoutSchema.extend({
   ssh: z.string().min(1),
   identity: FileIdentitySchema,
@@ -79,8 +71,9 @@ type UnitArtifacts = z.output<typeof UnitDestroySpec>;
 type UnitExec = SshTarget["exec"];
 type NetworkProof = z.output<typeof NetworkProof>;
 
+/** Desired state of a system unit or Quadlet, independent of one-off actions. */
 export const SystemdUnitSpecSchema = z.strictObject({
-  /** Full unit content, optionally containing {{secret:name}} placeholders. */
+  /** Omit for an externally supplied unit, e.g. a package's static service. */
   content: z.string().optional(),
   /** Logical references keyed by secret placeholder name. */
   secretReferences: z.record(z.string().min(1), SecretRefSchema).optional(),
@@ -92,12 +85,15 @@ export const SystemdUnitSpecSchema = z.strictObject({
   enabled: z.boolean().optional(),
   /** Desired process state; undefined leaves active state unmanaged. */
   state: z.enum(["running", "stopped"]).optional(),
-  /** Terraform-style guard honored by destroy; kind default = protected. */
+  /** Source deletion is protected by default, even for a unit we created. */
   preventDestroy: z.boolean().optional(),
 });
 
 export type SystemdUnitSpec = z.input<typeof SystemdUnitSpecSchema>;
+
+/** An explicit process action, not a persistent state such as "running". */
 const UnitActionSchema = z.enum(["start", "restart", "reload"]);
+/** Run the action on source changes, or unconditionally when forced. */
 const UnitApplyArgsSchema = z.strictObject({
   action: UnitActionSchema.optional(),
   force: z.boolean().optional(),
@@ -111,11 +107,12 @@ export interface UnitProcess {
 export interface UnitRefreshResult {
   converged: boolean;
   observed: {
-    /** Unit file exists on the host and byte-matches spec content. */
+    /** Whether the declared source exists, or the unit is known to systemd if omitted. */
     present: boolean;
+    /** False when content is omitted; in that case it doesn't affect convergence. */
     contentMatch: boolean;
     sourceIdentity: string | null;
-    /** systemctl show of the generated service (null when not found). */
+    /** Null if systemd reports the unit missing, not if inspection failed. */
     serviceState: {
       load: string | null;
       active: string | null;
@@ -126,12 +123,14 @@ export interface UnitRefreshResult {
 }
 
 export interface UnitApplyResult {
+  /** Source file changes only, not enablement or process transitions. */
   changed: boolean;
   action: "start" | "restart" | "reload" | null;
   artifacts?: UnitArtifacts & { created: boolean };
 }
 
 export interface SystemdUnitResource {
+  /** Source name, or an absolute path only outside its default directory. */
   key: string;
   spec: SystemdUnitSpec;
 }
@@ -153,10 +152,8 @@ export function unitFilePath(unitPath: string): string {
 }
 
 /**
- * Quadlet/systemd generated service mapping (proven live against athena):
- * NAME.network/.build -> NAME-network.service; NAME.container -> NAME.service;
- * plain unit files (NAME.service, NAME.mount, NAME.timer) are their own
- * systemctl unit, and a bare NAME means NAME.service.
+ * Use the generated name in systemd dependencies (`ingress-network.service`),
+ * but the source name in Quadlet references (`Network=ingress.network`).
  */
 export function serviceUnitFor(unitPath: string): string {
   const name = unitPath.split("/").pop() ?? unitPath;
@@ -169,7 +166,6 @@ export function serviceUnitFor(unitPath: string): string {
   return name;
 }
 
-/** Read the [Install] WantedBy targets used by Quadlet enablement links. */
 function wantedByTargets(content: string): string[] {
   const targets: string[] = [];
   let inInstall = false;
@@ -218,6 +214,7 @@ function unitLayout(key: string, override?: string): Layout {
   };
 }
 
+/** Properties needed to distinguish an absent unit from a failed probe. */
 const UnitProperties = z.object({
   Id: z.string().optional(),
   LoadState: z.string().min(1),
@@ -259,6 +256,7 @@ async function showUnit(exec: UnitExec, service: string) {
   throw new Error(`could not confirm systemd state for ${service}`);
 }
 
+/** Link inspection or a refusal to remove links that no longer match. */
 const LinkResult = z.union([
   z.strictObject({ links: z.array(LinkSchema) }),
   z.strictObject({ blocked: z.string() }),
@@ -319,6 +317,8 @@ async function setEnablement(
     return;
   }
 
+  // systemctl enable refuses generated units. Point persistent .wants links
+  // at the generated fragment, not the Quadlet source.
   const targets =
     spec.content === undefined
       ? ["default.target"]
@@ -362,6 +362,7 @@ function unsupported(
     return "custom unit mappings have no verified retirement contract";
 }
 
+/** Replies from the host-side Quadlet network lifecycle helper. */
 const NetworkResult = z.union([
   z.strictObject({
     proof: NetworkProof.extend({
@@ -546,6 +547,11 @@ async function retireUnit(
   return { outcome: "removed" };
 }
 
+/**
+ * Raw units and Quadlets share one lifecycle. Reloading systemd picks up a
+ * changed definition but doesn't restart a running service. The workflow
+ * decides when a restart is safe.
+ */
 export const systemdUnit = defineModel({
   name: "SystemdUnit",
   spec: SystemdUnitSpecSchema,
@@ -811,8 +817,7 @@ export const systemdUnit = defineModel({
   ownership: {
     target: (spec) => spec.fingerprint,
     destroySpec: UnitDestroySpec,
-    // The legacy default protects sources, not non-mutating retirement of
-    // process-only assertions.
+    // Forgetting an assertion about an external unit leaves the host untouched.
     protect: (spec) =>
       spec.content !== undefined &&
       (spec.preventDestroy ?? PREVENT_DESTROY_DEFAULT),
