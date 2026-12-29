@@ -1,5 +1,5 @@
 import { Client, type ConnectConfig } from "ssh2";
-import { sha256 } from "../../checksum.ts";
+import { sha256 } from "../../common/checksum.ts";
 import type { SshProfile } from "./profiles.ts";
 
 export interface PooledConnection {

@@ -1,6 +1,6 @@
 import { TerminalError } from "@restatedev/restate-sdk";
 import * as z from "zod";
-import { sha256 } from "../../checksum.ts";
+import { sha256 } from "../../common/checksum.ts";
 import { defineModel, modelErrorMessage } from "../../runtime/model.ts";
 import {
   FileIdentitySchema,

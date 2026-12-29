@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { userInfo } from "node:os";
 import type { ObjectContext } from "@restatedev/restate-sdk";
 import { afterEach, beforeEach, it, vi } from "vitest";
-import { sha256 } from "../../checksum.ts";
+import { sha256 } from "../../common/checksum.ts";
 import { modelRoutes } from "../../runtime/model.ts";
 import { resolveSecretTemplate } from "../../template/render.ts";
 import {

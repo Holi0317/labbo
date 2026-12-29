@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { digestFromShaOutput, sha256 } from "../../checksum.ts";
+import { digestFromShaOutput, sha256 } from "../../common/checksum.ts";
 import { executeOnConnection, writeSftpOnce } from "./channel.ts";
 import type { PooledConnection } from "./connection.ts";
 import type { SshProfile } from "./profiles.ts";

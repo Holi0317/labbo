@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { digestFromShaOutput } from "../../checksum.ts";
+import { digestFromShaOutput } from "../../common/checksum.ts";
 import type { SshProfile } from "./profiles.ts";
 import {
   runnerBytes,

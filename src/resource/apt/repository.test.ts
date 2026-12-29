@@ -1,6 +1,6 @@
 import { it, vi } from "vitest";
 import type * as restate from "@restatedev/restate-sdk";
-import { sha256 } from "../../checksum.ts";
+import { sha256 } from "../../common/checksum.ts";
 import { file } from "../file/service.ts";
 import { modelRoutes } from "../../runtime/model.ts";
 import {

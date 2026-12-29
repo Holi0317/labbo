@@ -13,7 +13,7 @@ import { join, relative, resolve } from "node:path";
 import { expect as assert, it } from "vitest";
 import type * as restate from "@restatedev/restate-sdk";
 import { dashboardHost } from "../../app/grafana/dashboard-host.ts";
-import { sha256 } from "../../checksum.ts";
+import { sha256 } from "../../common/checksum.ts";
 import { modelRoutes } from "../../runtime/model.ts";
 import { file, FileSpecSchema, type FileSpec } from "./service.ts";
 

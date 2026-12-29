@@ -1,7 +1,7 @@
 import { posix } from "node:path";
 import { TerminalError, type ObjectContext } from "@restatedev/restate-sdk";
 import * as z from "zod";
-import { digestFromShaOutput, sha256 } from "../../checksum.ts";
+import { digestFromShaOutput, sha256 } from "../../common/checksum.ts";
 import type { ModelContext } from "../../runtime/model.ts";
 import { file, identifyFile, removeFile } from "../file/service.ts";
 import { sshTarget, type SshTarget } from "../ssh/service.ts";

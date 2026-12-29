@@ -1,6 +1,6 @@
 import type * as restate from "@restatedev/restate-sdk";
 import { it } from "vitest";
-import { sha256 } from "../../checksum.ts";
+import { sha256 } from "../../common/checksum.ts";
 import { modelRoutes } from "../../runtime/model.ts";
 import { file } from "../file/service.ts";
 import { systemdUnit } from "../systemd/unit.ts";
