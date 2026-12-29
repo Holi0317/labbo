@@ -1,11 +1,8 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
 /**
- * Instance port of models/apps/valkey/container.yaml — the shared Valkey
- * cache quadlet. The admin password in the healthcheck command is resolved
- * from 1Password at write time and never journaled. Apply matches the swamp
- * allowRecreate: false: no forced restart, so the baked-in healthcheck of
- * the running container is untouched and convergence is left to systemd.
+ * The running container keeps the health check password it was created
+ * with. Updating the unit alone does not rotate that credential.
  */
 export const container: SystemdUnitResource = {
   key: "valkey.container",

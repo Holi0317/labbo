@@ -1,8 +1,9 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/** Instance port of models/apps/zitadel/network.yaml — the private
- * Zitadel container network. The postgres and ingress networks stay
- * AppPostgres / AppCaddy owned. */
+/**
+ * Only this network is private to Zitadel. AppPostgres and AppCaddy manage
+ * the database and ingress networks respectively.
+ */
 export const network: SystemdUnitResource = {
   key: "zitadel.network",
   spec: {

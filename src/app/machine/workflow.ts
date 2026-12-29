@@ -13,26 +13,15 @@ import { machineStorage } from "./storage.ts";
 
 export interface RunInput {
   /**
-   * Run-scoped id that keys the child workflow invocations (per the lab-49q
-   * convention: workflow ids are single-use, so every machine run needs a
-   * fresh one, e.g. `machine-20261221-a`).
+   * Use a fresh ID for each run. Child workflow keys derive from it and
+   * cannot be reused for a new invocation.
    */
   runId: string;
 }
 
 /**
- * Port of workflows/workflow-machine.yaml — the canonical machine converge
- * DAG. The dependency edges follow the swamp workflow exactly:
- *
- *   bootstrap -> storage, caddy, postgres, valkey, victoriametrics
- *   caddy + postgres             -> zitadel
- *   victoriametrics              -> victorialogs
- *   postgres + storage           -> nextcloud
- *   caddy + storage              -> jellyfin
- *   caddy + postgres + vm + zitadel -> grafana
- *
- * Each child is one of the per-app Restate workflows; per-resource results
- * live in the child invocations and their resource snapshots.
+ * Inspect child invocations for per-resource results. Each parallel group
+ * finishes before the next group starts.
  */
 export const machine = restate.workflow({
   name: "Machine",

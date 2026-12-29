@@ -1,6 +1,5 @@
 import type { FileResource } from "../../resource/file/service.ts";
 
-/** Port of models/apps/grafana/dashboard-provider.yaml. */
 export const dashboardProvider: FileResource = {
   key: "/etc/grafana/provisioning/dashboards/provider.yml",
   spec: {

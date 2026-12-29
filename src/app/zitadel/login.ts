@@ -1,10 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/zitadel/login.yaml — the Zitadel Login UI,
- * bound read-only to the bootstrap PAT provisioned by the API's
- * first-instance init. Apply matches the swamp allowRecreate: false.
- */
 export const login: SystemdUnitResource = {
   key: "zitadel-login.container",
   spec: {

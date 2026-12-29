@@ -1,9 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/postgres/network.yaml — the dedicated bridge
- * network shared by PostgreSQL and its client containers (grafana).
- */
 export const network: SystemdUnitResource = {
   key: "postgres.network",
   spec: {

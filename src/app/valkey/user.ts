@@ -1,10 +1,8 @@
 import type { ValkeyUserResource } from "../../resource/valkey/user.ts";
 
 /**
- * Instance port of models/apps/valkey/user.yaml — converge the default ACL
- * user with the vault credential. The ACL already carries this value (the
- * swamp model applied it); apply re-converges the verifier each run so a
- * rotated 1Password value wins.
+ * Reserve database 0 for administration and 1–15 for consumers. These are
+ * keyspaces, not access boundaries: SELECT isn't restricted by database.
  */
 export const user: ValkeyUserResource = {
   key: "valkey.user",

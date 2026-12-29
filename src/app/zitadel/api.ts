@@ -1,15 +1,9 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
 /**
- * Instance port of models/apps/zitadel/api.yaml — the Zitadel identity API.
- * The master key and first-instance admin password are injected as env
- * vars via podman secrets (lab-27i) — rendered content is never
- * journaled. The PostgreSQL DSN stays on the {{secret:}} file path
- * (lab-27i sanctioned fallback): with granular DB env vars and no admin
- * section, start-from-init attempts a maintenance connection as the
- * default postgres user and fails SASL auth; the DSN form skips that
- * step. Apply matches the swamp allowRecreate: false — no forced
- * restart, the identity provider is left to systemd.
+ * Use a DSN rather than separate database settings. Without an admin
+ * section, separate settings make start-from-init attempt a maintenance
+ * connection as postgres, which fails authentication.
  */
 export const api: SystemdUnitResource = {
   key: "zitadel-api.container",

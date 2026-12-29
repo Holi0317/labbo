@@ -1,15 +1,8 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
 /**
- * Mapping port of models/apps/jellyfin/metrics-enable.yaml. The swamp
- * @adam/cfgmgmt/line model flipped <EnableMetrics> in Jellyfin's
- * system.xml over SSH from the laptop; the repo convention (cf. wave 2b:
- * @adam/cfgmgmt/directory -> oneshot install unit) keeps the edit on the
- * host as an idempotent oneshot unit. The sed is a no-op once the
- * element already reads true; on a fresh config volume it inserts the
- * element before </Configuration>. Before= alone (no Requires) means a
- * failing run on a not-yet-generated system.xml never blocks the
- * container start.
+ * Order the edit before Jellyfin without making it a requirement. On first
+ * boot Jellyfin must be able to start to create system.xml.
  */
 export const metricsEnable: SystemdUnitResource = {
   key: "jellyfin-metrics-enable.service",

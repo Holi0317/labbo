@@ -1,11 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/victoriametrics/container.yaml — the
- * VictoriaMetrics single-node quadlet. Content lifted from the live
- * swamp-managed render; the workflow applies without restart, matching the
- * swamp apply's allowRecreate: false.
- */
 export const container: SystemdUnitResource = {
   key: "victoriametrics.container",
   spec: {

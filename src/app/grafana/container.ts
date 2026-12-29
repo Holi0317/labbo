@@ -1,6 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/** Port of models/apps/grafana/container.yaml. */
 export const container: SystemdUnitResource = {
   key: "grafana.container",
   spec: {

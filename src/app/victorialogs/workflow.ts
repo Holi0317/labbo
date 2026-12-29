@@ -16,12 +16,7 @@ export interface RunSummary {
 }
 
 /**
- * Port of workflows/workflow-app-victorialogs.yaml: the VictoriaLogs data
- * and Vector config directories converge before the vector.yml pipeline;
- * the VictoriaLogs container follows its data dir, and the log shipper
- * lands last. The metrics network stays AppVictoriaMetrics-owned; the
- * containers' systemd Requires tie them to it. Quadlets apply without a
- * forced restart, matching the swamp apply's allowRecreate: false.
+ * Both containers require the metrics network managed by AppVictoriaMetrics.
  */
 export const appVictoriaLogs = defineWorkflow({
   name: "AppVictoriaLogs",

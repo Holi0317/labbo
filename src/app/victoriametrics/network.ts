@@ -1,9 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/victoriametrics/network.yaml — shared metrics
- * container network for VictoriaMetrics and node exporter.
- */
 export const network: SystemdUnitResource = {
   key: "metrics.network",
   spec: {

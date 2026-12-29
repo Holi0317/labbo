@@ -5,10 +5,8 @@ import { sshTarget, type SshTarget } from "../ssh/service.ts";
 import { configuredSshProfile } from "../ssh/target.ts";
 
 /**
- * Apt packages resource kind: converge a set of deb packages as installed on
- * one host. Port of the swamp-era @adam/cfgmgmt/apt model, scoped to the
- * `ensure: present` semantics the repository uses. Object key = the package
- * set identity (convention: host name and domain).
+ * Ensure a set of deb packages is installed on one host. The object key
+ * identifies the package set (convention: host name and domain).
  *
  * The missing-package probe is the same check `apply` acts on, so a
  * converged apply installs nothing and runs no apt command at all.

@@ -1,14 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/postgres/container.yaml — the shared
- * PostgreSQL 16 quadlet. The superuser password is injected via the
- * postgres-superuser podman secret (lab-27i); POSTGRES_PASSWORD only
- * matters at initdb — rotation is owned by the PostgresRole SCRAM path.
- * Apply matches the swamp allowRecreate: false: no forced restart, leaving
- * container convergence to systemd (clients such as grafana depend on this
- * database staying up).
- */
 export const container: SystemdUnitResource = {
   key: "postgres.container",
   spec: {

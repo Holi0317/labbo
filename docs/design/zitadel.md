@@ -1,154 +1,74 @@
-# Design: Zitadel authentication foundation
+# Zitadel authentication
 
-**Status:** Implemented baseline
+[AppZitadel](../../src/app/zitadel/workflow.ts) owns the issuer
+`https://auth.holi0317.net`. It requires ready Caddy ingress and the shared
+PostgreSQL service. It prepares the `zitadel` role and database, bootstrap
+storage, private network and Podman secrets, starts the API then Login V2,
+and publishes the Caddy site. Neither container publishes a host port.
 
-Zitadel is the homelab identity provider and the replacement boundary for the
-previous Authentik design. The service is managed as two rootful Podman
-Quadlets: the Zitadel API and the separate Zitadel Login V2 UI. Caddy remains
-the only public edge and routes the UI and API paths on `auth.holi0317.net`.
+Caddy terminates TLS on the public edge. On `ingress.network` it sends
+`/ui/v2/login` and its subpaths to `zitadel-login:3000` and everything else
+to `zitadel-api:8080` over h2c for HTTP/2 and gRPC. Login calls the API
+directly with the external host and scheme. Only the API needs the database.
 
-## Runtime topology
+## Recovery material
 
-```text
-Internet
-  -> Caddy on ingress.network
-  -> /ui/v2/login* -> zitadel-login:3000
-  -> all other paths -> zitadel-api:8080 over h2c
-  -> zitadel-api on postgres.network
-  -> PostgreSQL database `zitadel`, owned by role `zitadel`
-```
+Keep the database, original 32-character master key and matching login-client
+PAT together when planning a restore. The API writes `login-client.pat` on
+first initialization under `/srv/persistent/zitadel/bootstrap` (root, `0700`);
+the service sets the file to `0600`. Login mounts that directory read-only.
 
-Zitadel state is database-backed in the shared PostgreSQL 16 service. The
-protected `/srv/persistent/zitadel/bootstrap` directory stores the generated
-login-client PAT used by the Login V2 container. It is owned by root with mode
-0700 and mounted read-write only into the API and read-only into Login V2.
-The Zitadel master key is not written to disk; it is retained in the `homelab`
-1Password-backed Swamp vault and supplied only through the managed container
-command.
+The API takes `zitadel/master-key` and `zitadel/admin-password` as environment
+variables from Podman secrets. The latter seeds `zitadel-admin` once; editing
+the vault item does not reset an existing account. The database password
+`postgres/zitadel/password` is rendered into the API Quadlet's PostgreSQL DSN.
+The DSN avoids a maintenance connection as the default `postgres` user during
+`start-from-init`. Protect the rendered unit as credential-bearing material.
 
-The API listens only on the container networks. No host port is published;
-public access is exclusively through Caddy. Caddy's API upstream uses h2c,
-which preserves Zitadel's required HTTP/2 and gRPC path through the reverse
-proxy.
+For a new database, follow the [fresh-instance playbook](../playbooks/zitadel-rebuild.md)
+before running dependent workflows.
 
-## Vault-backed credentials
+## Application integration
 
-These keys are required before convergence:
+Each consuming workflow uses `zitadel/admin-service-key` to manage its own
+project, roles, OIDC client and `hollis.wu` grant through the public API.
+Both projects require a project role and assert roles in tokens. Assign other
+users in the Console. The workflows feed the observed client ID into the
+application configuration rather than pinning an ID across rebuilds.
 
-- `postgres.zitadel.password` — dedicated database role password;
-- `zitadel.master-key` — exactly 32 characters and immutable after first setup;
-- `zitadel.admin-password` — initial `zitadel-admin` organization owner
-  password;
-- `zitadel.admin-service-key` — machine-user JSON key for the `swamp-iam`
-  service account (ORG_OWNER); the credential the OIDC registration model
-  authenticates with;
-- For confidential clients, OIDC client secrets are minted once by
-  `oidc_app_ensure` and auto-stored in the `homelab` vault by swamp.
-  Consumers reference the vault key directly:
-  `vault.get(homelab, 'thomas-zitadel-<modelId>-oidc_app_ensure-app-credential-<appId>-clientSecret')`.
-  The key name is stable across `app_secret_rotate`. Resolving the secret
-  through model data does NOT work — the `clientSecret` attribute stores a
-  nested `vault.get` CEL string that never re-resolves (probed 2026-09-08).
-  Public `clientId` values resolve fine through model data
-  (`data.latest("zitadel-iam", "<appId>").attributes.clientId`).
-  Grafana's app is a PKCE-only public client (authentication method `none`,
-  switched 2026-09-11), so it consumes no client secret; the vault key minted
-  for its earlier confidential registration (`…-app-credential-389927371592957967-clientSecret`)
-  is inert but retained.
+- [AppGrafana](../../src/app/grafana/workflow.ts) registers a public PKCE
+  client with no secret. It grants `admin` to `hollis.wu`, renders
+  `/etc/grafana/grafana.ini` and restarts Grafana. OAuth provisions users on
+  first login. `admin` grants server and organization administration; other
+  admitted users get Viewer. Grafana uses one organization and no back-channel
+  logout endpoint. Database-backed SSO settings override the file. Keep them
+  clear and retain the local `admin` login at `/login?disableAutoLogin`.
+- [AppJellyfin](../../src/app/jellyfin/workflow.ts) registers a confidential
+  Basic client. Its SSO plugin requires `access` even for administrators;
+  `hollis.wu` gets both `access` and `admin`. The plugin reads its configuration
+  at startup. The workflow does not force a restart.
 
-The initial admin password is configured with
-`ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORD` and is only consumed on first
-initialization. Recovery requires the retained master key and the admin account;
-subsequent password changes happen in Zitadel's Console. No credential is
-committed in model source.
+## OIDC client secret publication
 
-## Application integration boundary
+Jellyfin sets `clientSecretDestination` to `jellyfin/oidc-client-secret`.
+Before creating an app, the [OIDC model](../../src/resource/zitadel/oidc-app.ts)
+checks that the destination is free. It publishes the one-time secret and
+provenance together, then checks the record. For an existing app it requires
+a nonempty password and matching `issuer` and `appId` in `lab-secret-metadata`.
+Use the Zitadel **app ID**, not the OAuth client ID. Matching metadata does
+not prove the password still works.
 
-New applications must use Zitadel OIDC and must not recreate an Authentik
-proxy or user database. An application owns its Zitadel project/application
-registration and callback URLs; the foundation owns the issuer endpoint,
-login UI, TLS, persistent state, backup boundary, and bootstrap recovery
-material. The issuer is:
-
-```text
-https://auth.holi0317.net
-```
-
-Relying-party registrations are declarative: the `zitadel-iam` model
-(models/apps/zitadel/iam.yaml, type `@thomas/zitadel`) holds the service-account
-connection, and the `zitadel-oidc-apps` workflow ensures each application's
-project, roles, and OIDC client idempotently — re-running convergence reports
-`unchanged`. Per-app client secrets are vault-backed, and user role assignment
-stays manual in the Console. The first registered relying party is Grafana;
-other applications (Nextcloud, Immich, the git forge) add steps to the same
-workflow. No Authentik resources or migration data remain in this repository;
-the replacement is a clean Zitadel foundation rather than an Authentik
-database migration.
-
-Grafana consumes its registration declaratively: `grafana-config`
-(models/apps/grafana/config.yaml, type `@adam/cfgmgmt/file`) renders
-`/etc/grafana/grafana.ini` with the `[auth.generic_oauth]` block —
-authorize/token/userinfo endpoints under the issuer, `root_url` matching the
-Tailscale hostname, JIT user provisioning, PKCE-only client authentication
-(the Zitadel app's authentication method is `none` — no client secret; the
-PKCE S256 verifier plus the exact redirect URI and project roleCheck gate
-code redemption), and `role_attribute_path` mapping
-the asserted Zitadel `admin` project role to `GrafanaAdmin` (with
-`allow_assign_grafana_admin = true` this grants both the server administrator
-role and the org Admin role) with a Viewer fallback. `auto_login = true`
-bypasses the Grafana login form for Zitadel; the local recovery form stays at
-`/login?disableAutoLogin`. Grafana runs as a single organization (Main Org.,
-id 1): every provisioned user auto-joins it, no org mapping is configured,
-and no additional orgs are created. The Quadlet mounts the file read-only
-into the container, and `machine-ingress-tailnet` applies the file before
-starting Grafana so the mount source always exists. Two operational caveats:
-SSO settings saved through Grafana's admin UI/API live in the database and
-override the ini — keep that store clear or the rendered config never
-applies; the Zitadel back-channel logout URI is intentionally left empty
-(Grafana does not implement the OIDC Back-Channel Logout spec, so it has no
-endpoint to receive logout tokens); and the local vault-backed `admin`
-account stays the recovery login (`isExternallySynced` false, unaffected by
-Zitadel role changes).
-
-### OIDC client secret publication
-
-The [secret store design](secret-store.md) separates issuer provenance from
-workflow ownership. In the target design, confidential OIDC apps opt into
-publication with `clientSecretDestination`. The model publishes the issued
-secret and provenance together before downstream consumers run. It checks
-that the stored provenance identifies the current Zitadel issuer and app
-incarnation; this does not prove that Zitadel still accepts the secret.
-
-Jellyfin uses the stable item `jellyfin.oidc-client-secret` in `homelab`.
-Issuer URL and app ID are stored as `issuer` and `appId` in the
-`lab-secret-metadata` custom field. Migrate legacy items by adding that
-metadata after verifying the current app ID; leave the password unchanged.
-Keep the legacy source item until Jellyfin sign-in is verified.
-
-If publication fails after Zitadel creates the app, first check whether the
-destination already contains the current app's credential and provenance.
-If not, restore a known-good value with the correct provenance. If the value
-cannot be recovered, deliberately rotate it in Zitadel, update the vault
-item, and reconcile or restart consumers as needed. Apply must not rotate,
-overwrite, or treat a mismatched item as valid just to complete a retry.
-
-## Managed resources
-
-`models/apps/zitadel/` contains the role, database, protected state directory,
-private network, API Quadlet, Login V2 Quadlet, and the `zitadel-iam` OIDC
-registration connection. `machine-apps` provisions the database and starts both
-containers. The root `machine` workflow converges applications before
-`machine-ingress-public`, so Caddy only activates the public route after the
-upstream services exist. A final `oidc-apps` machine job runs
-`zitadel-oidc-apps` after ingress, because the Management API is reachable only
-through the Caddy-published `auth.holi0317.net` route.
-
-The Caddy model supports path-specific subroutes and h2c upstreams for this
-split API/Login topology while retaining the existing single-upstream site
-contract for other applications.
+If publication fails, inspect `jellyfin.oidc-client-secret` in `homelab`
+before retrying. For a verified credential missing only metadata, add the JSON
+field `{"issuer":"https://auth.holi0317.net","appId":"<current-app-id>"}`
+without changing the password. Never relabel a previous app's credential.
+Restore a known-good value for the current app or deliberately rotate in
+Zitadel and update 1Password. Keep the previous item under a separate name
+until sign-in succeeds. See the [secret store](secret-store.md) for host
+secret replacement and the [playbook](../playbooks/zitadel-rebuild.md) for
+consumer recovery.
 
 ## References
 
-- [Zitadel Docker Compose deployment](https://zitadel.com/docs/self-hosting/deploy/compose)
-- [Zitadel custom domain settings](https://zitadel.com/docs/self-hosting/manage/custom-domain)
-- [Zitadel source compose stack](https://github.com/zitadel/zitadel/tree/main/deploy/compose)
+- [Zitadel deployment](https://zitadel.com/docs/self-hosting/deploy/compose)
+- [Custom domains](https://zitadel.com/docs/self-hosting/manage/custom-domain)

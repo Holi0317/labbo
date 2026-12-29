@@ -26,13 +26,7 @@ export interface RunSummary {
 }
 
 /**
- * Port of workflows/workflow-app-jellyfin.yaml. The iam job converges the
- * Zitadel project, both roles, the confidential OIDC app, and the owner
- * grant; the runtime job then prepares storage, re-asserts the metrics
- * line in system.xml, and converges the container quadlet bound to the
- * observed OIDC client ID. Quadlet apply carries no forced restart
- * (swamp allowRecreate: false parity). Publish Jellyfin's own ingress site
- * after applying the container; AppVictoriaMetrics owns the metrics network.
+ * Do not force a restart on apply: it would interrupt active streams.
  */
 export const appJellyfin = defineWorkflow({
   name: "AppJellyfin",

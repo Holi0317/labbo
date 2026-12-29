@@ -1,11 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/victorialogs/container.yaml — the
- * VictoriaLogs single-node quadlet. Content lifted from the live
- * swamp-managed render; applied without restart, matching the swamp
- * apply's allowRecreate: false.
- */
 export const container: SystemdUnitResource = {
   key: "victoria-logs.container",
   spec: {

@@ -1,15 +1,8 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
 /**
- * Instance port of models/apps/jellyfin/container.yaml, bound to the
- * observed OIDC client (the swamp model pulled the clientId from its
- * data store; here it comes from the jellyfin-oidc-app apply result).
- * The client secret resolves from the 1Password credential item swamp
- * saved when the OIDC app was created — its auto-generated name embeds
- * the Zitadel app id, so recreate-the-app rotations require updating
- * that item (injected via the jellyfin-oidc-client-secret podman
- * secret, lab-27i). Apply matches the swamp allowRecreate: false — no
- * forced restart, the user-facing container is left to systemd.
+ * The OIDC app supplies the client ID. The SSO plugin receives the matching
+ * secret through Podman, not through the rendered unit.
  */
 export function container(clientId: string): SystemdUnitResource {
   return {

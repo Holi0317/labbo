@@ -1,11 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/jellyfin/data-dir.yaml — oneshot
- * preparation of the persistent config/cache dirs, the ephemeral NVMe
- * transcode workspace, and this app's owned read-only media namespace
- * on the shared Storage Box mount.
- */
 export const dataDir: SystemdUnitResource = {
   key: "jellyfin-data-dir.service",
   spec: {

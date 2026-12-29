@@ -1,9 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/caddy/data-dir.yaml — oneshot directory
- * preparation for the persistent caddy data/build mount.
- */
 export const dataDir: SystemdUnitResource = {
   key: "caddy-data-dir.service",
   spec: {

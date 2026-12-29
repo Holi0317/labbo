@@ -1,12 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance ports of the two machine mount models. Applies carry no forced
- * restart (swamp allowRecreate: false parity): a converged apply never
- * unmounts or remounts the live filesystems.
- */
-
-/** Port of models/node/persistent-mount.yaml. */
 export const persistentMount: SystemdUnitResource = {
   key: "srv-persistent.mount",
   spec: {
@@ -30,10 +23,9 @@ WantedBy=local-fs.target
 };
 
 /**
- * Port of models/node/storagebox-media-mount.yaml. The Storage Box account
- * name appears in both the What line and its comment; both resolve from
- * 1Password inside the consuming run via the {{secret:storageboxUser}}
- * placeholder, never in a journaled input or output.
+ * Keep application state that needs POSIX metadata on /srv/persistent.
+ * The Storage Box CIFS share lacks native symlinks and extended attributes.
+ * Its hostname includes the account name, so keep it out of the journal.
  */
 export const mediaMount: SystemdUnitResource = {
   key: "srv-media.mount",

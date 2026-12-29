@@ -25,16 +25,6 @@ export interface RunSummary {
   loginChanged: boolean;
 }
 
-/**
- * Port of workflows/workflow-app-zitadel.yaml: the db job converges the
- * Zitadel PostgreSQL role then database; the state job converges the
- * protected bootstrap directory and the private network; the runtime job
- * then converges the API container (which owns first-instance init and
- * the login-client PAT) followed by the Login UI bound to that PAT.
- * Quadlet/unit applies carry no forced restart (swamp allowRecreate:
- * false parity). Publish the public ingress site after both units are applied.
- * AppPostgres and AppCaddy still own their shared networks.
- */
 export const appZitadel = defineWorkflow({
   name: "AppZitadel",
   run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {

@@ -1,6 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/** Port of models/apps/grafana/data-dir.yaml. */
 export const dataDir: SystemdUnitResource = {
   key: "grafana-data-dir.service",
   spec: {

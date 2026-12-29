@@ -1,11 +1,5 @@
 import type { FileResource } from "../../resource/file/service.ts";
 
-/**
- * Instance port of models/apps/victoriametrics/scrape-config.yaml —
- * promscrape config for VictoriaMetrics self, node exporter, and jellyfin.
- * The jellyfin target stays absent (job down) until wave 4a deploys it,
- * matching the swamp-managed scrape state.
- */
 export const scrapeConfig: FileResource = {
   key: "/etc/victoriametrics/promscrape.yml",
   spec: {

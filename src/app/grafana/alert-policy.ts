@@ -1,6 +1,5 @@
 import type { FileResource } from "../../resource/file/service.ts";
 
-/** Port of models/apps/grafana/alert-policy.yaml. */
 export const alertPolicy: FileResource = {
   key: "/etc/grafana/provisioning/alerting/policies.yaml",
   spec: {

@@ -20,12 +20,7 @@ export interface RunSummary {
 }
 
 /**
- * Port of workflows/workflow-app-postgres.yaml: the data directory and
- * network are converged before the container; the oneshot readiness gate
- * blocks until pg_isready answers; only then are the bootstrap role and
- * database adopted. Quadlet applies carry no forced restart (swamp
- * allowRecreate: false parity) — this database is shared with live clients,
- * so container convergence is left to systemd.
+ * Do not force a container restart: other applications share this database.
  */
 export const appPostgres = defineWorkflow({
   name: "AppPostgres",

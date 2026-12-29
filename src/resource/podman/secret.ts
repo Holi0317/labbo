@@ -14,9 +14,7 @@ import type { SshStepInput } from "../ssh/step.ts";
 import { resolveSshPin } from "../ssh/target.ts";
 
 /**
- * Podman secret resource kind. Port of the swamp-era
- * @holi0317/podman/secret convergence. Object key = secret name on the
- * remote host.
+ * Manage a Podman secret, keyed by its name on the remote host.
  *
  * The lookup lives inside the SSH activity that consumes the value. Only
  * the Podman secret ID, never the resolved value, is returned.

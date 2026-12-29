@@ -1,9 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/victoriametrics/data-dir.yaml — oneshot
- * preparation of the local NVMe VictoriaMetrics data directory.
- */
 export const dataDir: SystemdUnitResource = {
   key: "victoriametrics-data-dir.service",
   spec: {

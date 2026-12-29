@@ -15,11 +15,8 @@ export interface RunSummary {
 }
 
 /**
- * Port of workflows/workflow-app-nextcloud.yaml: the role is converged
- * before the database (its owner must exist), and the database before the
- * Podman secret, matching the swamp step dependencies. This is the
- * placeholder provisioner for the Nextcloud stack — the container,
- * datadir, and ingress remain future waves.
+ * Provision only the database login, database and Podman secret. This
+ * workflow does not deploy a Nextcloud container, storage or ingress.
  */
 export const appNextcloud = defineWorkflow({
   name: "AppNextcloud",

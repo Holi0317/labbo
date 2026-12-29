@@ -21,8 +21,7 @@ import { FileModeSchema, GidSchema, UidSchema } from "../ssh/unix.ts";
 import { resolveSshPin } from "../ssh/target.ts";
 import { readRepoFile, RepoFilePathSchema } from "./repo-file.ts";
 /**
- * File resource kind: converge a file's content on the host. Replaces the
- * swamp remote-ssh uploadFile activity. Object key = remote path.
+ * Manage a file on the host, keyed by its remote path.
  * Status convention: apply/refresh return digests; secret-bearing content is
  * represented by references in the spec and resolved only inside SSH run steps.
  */

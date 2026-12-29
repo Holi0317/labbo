@@ -1,9 +1,8 @@
 import type { PostgresDatabaseResource } from "../../resource/postgres/database.ts";
 
 /**
- * Instance port of models/apps/postgres/database.yaml — adopt the default
- * bootstrap database (owner postgres, UTF8) under Restate management. The
- * PostgresDatabase kind refuses to destroy the "postgres" database.
+ * The default postgres database is created by initdb and cannot be
+ * removed through PostgresDatabase.
  */
 export const database: PostgresDatabaseResource = {
   key: "postgres.database",

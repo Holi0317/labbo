@@ -16,13 +16,6 @@ export interface RunSummary {
   nodeExporterChanged: boolean;
 }
 
-/**
- * Port of workflows/workflow-app-victoriametrics.yaml: the metrics network,
- * data and config directories are converged before the scrape config; the
- * VictoriaMetrics and node-exporter containers follow. The swamp workflow
- * applied each quadlet with allowRecreate: false, so the port applies without
- * a forced restart and leaves container convergence to systemd.
- */
 export const appVictoriaMetrics = defineWorkflow({
   name: "AppVictoriaMetrics",
   run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {

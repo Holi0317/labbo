@@ -1,11 +1,9 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
 /**
- * Instance port of models/apps/valkey/data-dir.yaml — oneshot preparation
- * of the persistent Valkey data directory (uid/gid 999:1000, the valkey
- * container user) and bootstrap of the ACL file with the default user's
- * password hash. The admin password is resolved from 1Password into the
- * unit's environment at write time and never journaled.
+ * Bootstrap creates only the default user. Deleting users.acl to rotate
+ * its password would discard every other user. Coordinate changes with
+ * the live ACL, vault credential and container health check.
  */
 export const dataDir: SystemdUnitResource = {
   key: "valkey-data-dir.service",

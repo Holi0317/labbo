@@ -1,52 +1,75 @@
-# Playbook: Zitadel rebuilt (fresh instance)
+# Rebuild Zitadel on a fresh database
 
-What to do after wiping Zitadel persistent state or standing it up somewhere
-new. Assumes the server itself is healthy (see new-server.md).
+Use this after [server setup](new-server.md) with working PostgreSQL, Caddy,
+public DNS and a registered worker. **For a database restore, keep the original
+master key and matching bootstrap PAT.** Do not initialize a new identity
+provider or replace credentials just because login is failing.
 
-> [!WARNING]
-> Written during the swamp era; `swamp` CLI commands below are decommissioned
-> (2026-12-24, `lab-dq8`). Read/write secrets with `op` (1Password `homelab`
-> vault) and converge with `pnpm lab workflow AppZitadel <run-id>` /
-> `pnpm lab workflow AppGrafana <run-id>` instead.
+## 1. Start the issuer
 
-## 1. Seed the swamp admin service user (manual)
+Check the [bootstrap inputs](../design/zitadel.md#recovery-material) in
+1Password. For a genuinely new instance, preserve old bootstrap material
+separately so Login cannot pick up a stale `login-client.pat`. Use a new run
+ID for each invocation; `--wait` waits for completion.
 
-Fresh instance → the vault key is dead. Bootstrap once, authenticated by the
-login-client PAT that first-init writes to
-`/srv/persistent/zitadel/bootstrap/login-client.pat` (container volume, sudo
-read on the node):
-
-1. `swamp vault read-secret homelab zitadel.admin-password -y` (seed human:
-   username is the *loginName* `hollis.wu`, not the email).
-2. With the login-client PAT as bearer, `POST /v2/sessions` with
-   `checks.user.loginName=hollis.wu` + `checks.password` → session token.
-3. With the session token as bearer via Management API:
-   - `POST /management/v1/users/machine` → service user
-     (`machine_user_ensure`-equivalent; username `zitadel-admin-service`).
-   - `POST /v2/users/<uid>/keys` (KEY_TYPE_JSON) → machine key JSON.
-   - `POST /management/v1/orgs/me/members` with the userId, roles
-     `ORG_OWNER` (Management API: member path, replace `me` with the org).
-4. `swamp vault put homelab zitadel.admin-service-key "$(cat key.json)" -y`
-
-This can be scripted, but not via the `zitadel-iam` model auth (pre-flight
-auth needs the very key we're creating), so it stays a playbook task run by
-hand.
-
-## 2. Point the org at `auth.holi0317.net`
-
-Fresh instances only register `zitadel.auth.holi0317.net`. Then:
-
+```sh
+pnpm lab workflow AppZitadel "zitadel-$(uuidgen)" --wait
 ```
-POST /management/v1/orgs/me/domains            {"domain": "auth.holi0317.net"}
+
+Check `https://auth.holi0317.net/.well-known/openid-configuration` for the
+expected issuer and open `https://auth.holi0317.net/ui/console`. First init
+seeds **`zitadel-admin`**, not the email address or `hollis.wu`. Use the
+`zitadel.admin-password` item in `homelab` and the account's actual login
+name, including the initial organization domain if required.
+
+## 2. Bootstrap the organization manually
+
+1. In the Console, add `auth.holi0317.net` to the organization, complete any
+   required validation and make it primary. A fresh organization may only
+   have `zitadel.auth.holi0317.net`, causing “Organisation doesn't exist”.
+2. Create the human account with username `hollis.wu` and verify access.
+   The application workflows look up that exact username for grants.
+3. Create a service user (`zitadel-admin-service`), add it as an organization
+   member with `ORG_OWNER`, and generate a JSON key. Store the complete key
+   JSON in the `password` field of `homelab` item `zitadel.admin-service-key`.
+   Preserve the old key separately if rollback is possible. Avoid duplicate
+   titles. The workflows cannot bootstrap the key they need to authenticate.
+
+If the domain blocks Console access, use the login-client PAT from
+`/srv/persistent/zitadel/bootstrap/login-client.pat` on the node (root only)
+as bearer for `POST /v2/sessions` with `checks.user.loginName` and
+`checks.password.password` for the bootstrap human. Use the returned session
+token, not the PAT, as bearer for the organization requests:
+
+```text
+POST /management/v1/orgs/me/domains  {"domain":"auth.holi0317.net"}
 POST /management/v1/orgs/me/domains/auth.holi0317.net/_set_primary
 ```
 
-Otherwise the console + OIDC fail with "Organisation doesn't exist".
+Return to the Console to finish setup. Keep passwords, tokens and key files
+out of shell history, command arguments and logs.
 
-## 3. Converge downstream apps
+## 3. Reconnect applications
 
-`swamp workflow run machine` — `app-zitadel` converges containers; the
-`@holi0317/zitadel` overlay additionally writes a stable `app-grafana`
-app-credential data artifact on every `oidc_app_ensure`, so grafana's
-`client_id` binds by name instead of a hard-coded app id. After convergence
-run `swamp workflow run app-grafana`.
+If the worker retained inventory from the previous instance, review
+`pnpm lab workflow status AppGrafana` and `pnpm lab workflow status AppJellyfin`.
+Resolve stale ownership bindings before proceeding; do not destroy live
+resources to clear an identity mismatch.
+
+For a **new** Jellyfin registration, move the old `jellyfin.oidc-client-secret`
+item aside so the destination is free. For an **existing** registration, use
+[publication recovery](../design/zitadel.md#oidc-client-secret-publication)
+instead. If the host still has the old `jellyfin-oidc-client-secret`, follow
+[host secret replacement](../design/secret-store.md#rotation-and-ownership)
+before running `AppJellyfin`.
+
+```sh
+pnpm lab workflow AppGrafana "grafana-$(uuidgen)" --wait
+pnpm lab workflow AppJellyfin "jellyfin-$(uuidgen)" --wait
+```
+
+Grafana restarts during apply. Recreate the Jellyfin container if it still
+has the previous client configuration. Restore any additional user grants
+and test both sign-ins in a fresh browser session. Check that `hollis.wu`
+has administrator access in both apps. Keep Grafana's local recovery form
+at `/login?disableAutoLogin` available until SSO is verified.

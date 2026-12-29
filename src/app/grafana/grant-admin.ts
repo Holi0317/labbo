@@ -1,6 +1,5 @@
 import type { ZitadelGrantResource } from "../../resource/zitadel/grant.ts";
 
-/** Instance port of models/apps/grafana/grant-admin.yaml. */
 export const adminGrant: ZitadelGrantResource = {
   key: "grafana.grant.admin",
   spec: {

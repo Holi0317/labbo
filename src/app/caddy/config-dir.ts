@@ -1,9 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/caddy/config-dir.yaml — oneshot preparation
- * of the root-owned 0750 persistent caddy config directory.
- */
 export const configDir: SystemdUnitResource = {
   key: "caddy-config-dir.service",
   spec: {

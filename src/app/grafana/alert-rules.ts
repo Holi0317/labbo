@@ -1,6 +1,5 @@
 import type { FileResource } from "../../resource/file/service.ts";
 
-/** Port of models/apps/grafana/alert-rules.yaml. */
 export const alertRules: FileResource = {
   key: "/etc/grafana/provisioning/alerting/rules.yaml",
   spec: {

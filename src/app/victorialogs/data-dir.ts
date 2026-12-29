@@ -1,9 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/victorialogs/data-dir.yaml — oneshot
- * preparation of the local NVMe VictoriaLogs data directory.
- */
 export const dataDir: SystemdUnitResource = {
   key: "victorialogs-data-dir.service",
   spec: {

@@ -1,6 +1,5 @@
 import type { PostgresDatabaseResource } from "../../resource/postgres/database.ts";
 
-/** Instance port of models/apps/grafana/database.yaml. */
 export const database: PostgresDatabaseResource = {
   key: "grafana.database",
   spec: {

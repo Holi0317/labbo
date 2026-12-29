@@ -1,10 +1,5 @@
 import type { FileResource } from "../../resource/file/service.ts";
 
-/**
- * Instance port of models/apps/victorialogs/vector-config.yaml — the
- * journald-to-VictoriaLogs Vector pipeline. Backslashes are escaped for the
- * template literal; the port is byte-verified against the swamp model.
- */
 export const vectorConfig: FileResource = {
   key: "/etc/vector/vector.yml",
   spec: {

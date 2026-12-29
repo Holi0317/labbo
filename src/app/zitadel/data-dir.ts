@@ -1,9 +1,8 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
 /**
- * Instance port of models/apps/zitadel/data-dir.yaml — oneshot
- * preparation of the protected Zitadel bootstrap state (0700, root-owned)
- * that carries the login-client PAT shared between the API and Login UI.
+ * Protect the login client PAT that the API writes here during first-instance
+ * initialization and the Login UI mounts read-only.
  */
 export const dataDir: SystemdUnitResource = {
   key: "zitadel-data-dir.service",

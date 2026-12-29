@@ -15,11 +15,7 @@ export interface RunSummary {
 }
 
 /**
- * Port of workflows/workflow-machine-storage.yaml: the storage package set
- * (cifs-utils), the CIFS credentials file rendered from 1Password, and the
- * Storage Box media mount. The mount apply carries no forced restart
- * (swamp allowRecreate: false parity), so a converged run never touches the
- * live CIFS session.
+ * Do not force a remount: it would interrupt the live CIFS session.
  */
 export const machineStorage = defineWorkflow({
   name: "MachineStorage",

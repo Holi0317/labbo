@@ -14,13 +14,6 @@ export interface RunSummary {
   userChanged: boolean;
 }
 
-/**
- * Port of workflows/workflow-app-valkey.yaml: the data directory and network
- * are converged before the container; the default ACL user and the oneshot
- * readiness gate follow it. Quadlet applies carry no forced restart (swamp
- * allowRecreate: false parity) — the shared cache container is left to
- * systemd, and the readiness gate blocks until an authenticated PONG.
- */
 export const appValkey = defineWorkflow({
   name: "AppValkey",
   run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {

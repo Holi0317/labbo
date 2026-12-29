@@ -1,10 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/victorialogs/vector-container.yaml — the
- * Vector log shipper quadlet. The Wants=victorialogs-vector-config-dir
- * reference was dangling under swamp; the port's config-dir unit fills it.
- */
 export const logShipper: SystemdUnitResource = {
   key: "log-shipper.container",
   spec: {

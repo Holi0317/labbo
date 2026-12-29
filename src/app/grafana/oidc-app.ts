@@ -1,6 +1,5 @@
 import type { ZitadelOidcAppResource } from "../../resource/zitadel/oidc-app.ts";
 
-/** Public PKCE web client from models/apps/grafana/oidc-app.yaml. */
 export const oidcApp: ZitadelOidcAppResource = {
   key: "grafana.oidc-app",
   spec: {

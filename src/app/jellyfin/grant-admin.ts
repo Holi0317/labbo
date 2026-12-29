@@ -1,9 +1,7 @@
 import type { ZitadelGrantResource } from "../../resource/zitadel/grant.ts";
 
 /**
- * Instance port of models/apps/jellyfin/grant-admin.yaml. Both roles:
- * admin gates the Jellyfin administrator surface, access is the login
- * gate for everyone (AdminRoles does not bypass the Roles check).
+ * Grant both roles: AdminRoles does not bypass the plugin's Roles check.
  */
 export const adminGrant: ZitadelGrantResource = {
   key: "jellyfin.grant.admin",

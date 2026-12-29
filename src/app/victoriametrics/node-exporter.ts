@@ -1,9 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/**
- * Instance port of models/apps/victoriametrics/node-exporter.yaml — host
- * metrics exporter on the shared metrics network.
- */
 export const nodeExporter: SystemdUnitResource = {
   key: "node-exporter.container",
   spec: {

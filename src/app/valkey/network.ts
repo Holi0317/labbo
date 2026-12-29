@@ -1,7 +1,5 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
-/** Instance port of models/apps/valkey/network.yaml — the private bridge
- * network for the shared Valkey cache. */
 export const network: SystemdUnitResource = {
   key: "valkey.network",
   spec: {

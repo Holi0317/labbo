@@ -39,10 +39,8 @@ export interface RunSummary {
 }
 
 /**
- * Port of workflows/workflow-app-grafana.yaml. PostgreSQL and Zitadel are
- * converged before runtime provisioning; the OIDC client ID feeds grafana.ini,
- * and the container restart applies config and network changes before exposing
- * Grafana through Caddy.
+ * Restart Grafana to pick up provisioning and network changes before
+ * publishing its Caddy site.
  */
 export const appGrafana = defineWorkflow({
   name: "AppGrafana",

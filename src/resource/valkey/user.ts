@@ -14,8 +14,7 @@ import {
 } from "./_lib.ts";
 
 /**
- * Valkey ACL user resource kind: converge one ACL user of the shared Valkey
- * instance (port of the swamp-era @holi0317/valkey/user model).
+ * Manage one ACL user on the shared Valkey instance.
  *
  * Password comparison happens at the target; only match information crosses
  * the journal. Drift is converged with ACL SETUSER and persisted with ACL SAVE.

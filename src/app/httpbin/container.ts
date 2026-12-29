@@ -1,8 +1,7 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
 /**
- * Instance port of models/apps/httpbin/container.yaml — a stateless Quadlet
- * reachable only through Caddy on the shared ingress network.
+ * Only Caddy exposes this service; it has no published host port.
  */
 export const container: SystemdUnitResource = {
   key: "httpbin.container",

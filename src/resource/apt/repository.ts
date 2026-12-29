@@ -12,16 +12,11 @@ import { sshTarget, type SshTarget } from "../ssh/service.ts";
 import { resolveSshPin } from "../ssh/target.ts";
 
 /**
- * Apt repository resource kind: converge one apt source in
- * /etc/apt/sources.list.d with its signing key. Port of the swamp-era
- * @adam/cfgmgmt/apt_repository model. Object key = the source file name
- * (without `.list`) the repository owns.
+ * Manage one apt source in /etc/apt/sources.list.d and its signing key.
+ * The object key is the source file name without `.list`.
  *
- * The swamp workflow resolved the host's OS codename through a separate
- * cfgmgmt/exec data model and interpolated it with CEL. The port folds that
- * resolution into this kind: `{{codename}}` placeholders in uri, suite, and
- * key-URL fields are resolved from the host's /etc/os-release inside the
- * consuming run, so refresh and apply observe the same value the render used.
+ * Refresh and apply resolve `{{codename}}` in URIs, suites, and signing key
+ * URLs from the target's /etc/os-release before rendering.
  */
 
 const LIST_NAME_RE = /^[a-z0-9][a-z0-9._-]*$/;
@@ -159,9 +154,7 @@ async function readCodename(target: SshTarget): Promise<string> {
 }
 
 /**
- * Render the desired list file. The byte format matches the swamp-era
- * @adam/cfgmgmt/apt_repository renders found on the host: one optional
- * comment header, then one `deb` line per uri and suite.
+ * Render an optional comment header followed by one `deb` line per URI and suite.
  */
 function renderList(spec: AptRepositorySpec, codename: string): string {
   const lines: string[] = [];

@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Offswamp remote runner: one structured request, executed without a shell.
+"""Remote runner: execute one structured request without an implicit shell.
 
-The controller installs this file on the target and verifies it by sha256
-before use (docs/design/remote-execution.md). Every invocation then sends a
-constant command string, ``python3 <runner path>``, and carries all dynamic
-data on the channel instead of in shell source.
+The controller verifies this file by SHA-256 per connection. The profile
+determines the runner command; request data travels over the channel,
+not in shell source (docs/design/remote-execution.md).
 
-Wire protocol, version 1:
+Wire protocol, version 2:
 
   stdin   u32be length | JSON request | remaining bytes (child stdin)
   stdout  child stdout, streamed
@@ -27,7 +26,8 @@ Request fields::
   env       {name: value} overlaid on an explicit base environment
   cwd       str         -- working directory of the child
   umask     str         -- octal process mask, e.g. "027"
-  stdin     str         -- written to the child stdin before the channel tail
+  stdin     str         -- optional prefix; the controller sends child input
+                           only in the channel tail
   timeoutMs int         -- kills the child past this wall-clock limit
 
 Result fields: ``v``, ``exitCode``, ``signal``, ``timedOut``, and ``error``

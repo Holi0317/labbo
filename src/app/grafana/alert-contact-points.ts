@@ -1,9 +1,9 @@
 import type { FileResource } from "../../resource/file/service.ts";
 
-/** Port of models/apps/grafana/alert-contact-points.yaml. Stays on the
- * {{secret:}} file path (lab-27i sanctioned fallback): grafana's
- * provisioning env expansion re-types purely numeric values, so the
- * numeric telegram chat id cannot ride an env var. */
+/**
+ * Keep the Telegram chat ID quoted in the file. Grafana's provisioning
+ * loader converts numeric environment values to numbers, not strings.
+ */
 export const alertContactPoints: FileResource = {
   key: "/etc/grafana/provisioning/alerting/contact-points.yaml",
   spec: {

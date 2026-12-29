@@ -1,9 +1,7 @@
 import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 
 /**
- * Instance port of models/apps/postgres/data-dir.yaml — oneshot preparation
- * of the persistent PostgreSQL 16 data directory (uid/gid 70, the postgres
- * container user) on /srv/persistent.
+ * UID and GID 70 belong to the postgres user inside the container.
  */
 export const dataDir: SystemdUnitResource = {
   key: "postgres-data-dir.service",

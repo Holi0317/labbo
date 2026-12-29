@@ -1,6 +1,5 @@
 import type { FileResource } from "../../resource/file/service.ts";
 
-/** Port of models/apps/grafana/datasources.yaml. */
 export const datasources: FileResource = {
   key: "/etc/grafana/provisioning/datasources/datasources.yaml",
   spec: {

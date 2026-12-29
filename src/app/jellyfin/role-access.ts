@@ -1,6 +1,5 @@
 import type { ZitadelRoleResource } from "../../resource/zitadel/role.ts";
 
-/** Instance port of models/apps/jellyfin/role-access.yaml. */
 export const accessRole: ZitadelRoleResource = {
   key: "jellyfin.role.access",
   spec: {
