@@ -34,28 +34,34 @@ const operation = readFileSync(
   new URL("./file-operation.py", import.meta.url),
   "utf8",
 );
+/** Remote file identity, independent of its contents. */
 export const FileIdentitySchema = z.string().regex(/^\d+:\d+:\d+$/);
-const metadata = z.strictObject({
+/** Mode and numeric ownership reported for an existing file. */
+const FileMetadataResultSchema = z.strictObject({
   mode: z.string(),
   owner: z.string(),
   group: z.string(),
 });
-const probeResult = z.strictObject({
+/** Contents digest and metadata, or null when the file is absent. */
+const ProbeResultSchema = z.strictObject({
   file: z
     .strictObject({
       identity: FileIdentitySchema,
       digest: zu.sha256Hex(),
-      metadata,
+      metadata: FileMetadataResultSchema,
     })
     .nullable(),
 });
-const writeResult = z.strictObject({
+/** Identity of the file installed by the write operation. */
+const WriteResultSchema = z.strictObject({
   file: z.strictObject({ identity: FileIdentitySchema }),
 });
-const identityResult = writeResult.extend({
-  file: writeResult.shape.file.nullable(),
+/** Identity of an existing file, without reading its contents. */
+const IdentityResultSchema = WriteResultSchema.extend({
+  file: WriteResultSchema.shape.file.nullable(),
 });
-const cleanupSpec = z.strictObject({
+/** Host and file identity required to remove a managed file. */
+const CleanupSpecSchema = z.strictObject({
   ssh: SshProfileNameSchema,
   identity: FileIdentitySchema,
 });
@@ -72,7 +78,8 @@ function command(
   };
 }
 
-const fileMetadataSchema = z.strictObject({
+/** Placement, ownership and secret bindings shared by both file sources. */
+const FileMetadataSchema = z.strictObject({
   /** Logical references keyed by secret placeholder name. */
   secretReferences: SecretReferencesSchema.optional(),
   /** Name of the SSH connection profile. */
@@ -92,12 +99,13 @@ const fileMetadataSchema = z.strictObject({
   preventDestroy: z.boolean().optional(),
 });
 
+/** Desired file backed by inline text or a repository file. */
 export const FileSpecSchema = z.union([
-  fileMetadataSchema.extend({
+  FileMetadataSchema.extend({
     /** Exact desired UTF-8 content, optionally with {{secret:name}} placeholders. */
     content: z.string(),
   }),
-  fileMetadataSchema.extend({
+  FileMetadataSchema.extend({
     /** UTF-8 source file relative to the repository's files/ directory. */
     sourcePath: RepoFilePathSchema,
   }),
@@ -105,7 +113,7 @@ export const FileSpecSchema = z.union([
 
 export type FileSpec = z.input<typeof FileSpecSchema>;
 
-type FileMetadata = z.output<typeof fileMetadataSchema>;
+type FileMetadata = z.output<typeof FileMetadataSchema>;
 
 export interface FileRefreshResult {
   converged: boolean;
@@ -153,11 +161,11 @@ async function probe(
   spec: { ssh: string },
 ) {
   const result = await sshTarget(ctx, spec.ssh).exec(command(key, "probe"));
-  return parseUnblockedResult(probeResult, result.stdout).file;
+  return parseUnblockedResult(ProbeResultSchema, result.stdout).file;
 }
 
 function matches(
-  actual: z.output<typeof metadata>,
+  actual: z.output<typeof FileMetadataResultSchema>,
   spec: FileMetadata,
 ): boolean {
   return (
@@ -175,14 +183,15 @@ export async function identifyFile(
 ): Promise<string | null> {
   const result = await sshTarget(ctx, spec.ssh).exec(command(key, "identify"));
   return (
-    parseUnblockedResult(identityResult, result.stdout).file?.identity ?? null
+    parseUnblockedResult(IdentityResultSchema, result.stdout).file?.identity ??
+    null
   );
 }
 
 export async function removeFile(
   ctx: restate.ObjectContext,
   key: string,
-  spec: z.output<typeof cleanupSpec>,
+  spec: z.output<typeof CleanupSpecSchema>,
 ): Promise<DestroyResult> {
   const result = await sshTarget(ctx, spec.ssh).exec(
     command(key, "remove", { IDENTITY: spec.identity }),
@@ -253,7 +262,7 @@ export const file = defineModel({
       if (
         managedBinding !== undefined &&
         before &&
-        cleanupSpec.parse(managedBinding).identity !== before.identity
+        CleanupSpecSchema.parse(managedBinding).identity !== before.identity
       ) {
         throw new TerminalError("file incarnation changed");
       }
@@ -282,7 +291,7 @@ export const file = defineModel({
           secretReferences: spec.secretReferences,
         },
       });
-      const { file } = parseUnblockedResult(writeResult, result.stdout);
+      const { file } = parseUnblockedResult(WriteResultSchema, result.stdout);
       const observed = await probe(ctx, key, spec);
       if (observed?.digest !== wanted || observed.identity !== file.identity) {
         throw new Error(`File ${key} did not match the uploaded file`);
@@ -297,7 +306,7 @@ export const file = defineModel({
   },
   ownership: {
     target: ({ fingerprint }) => fingerprint,
-    destroySpec: cleanupSpec,
+    destroySpec: CleanupSpecSchema,
     protect: ({ preventDestroy }) => preventDestroy ?? PREVENT_DESTROY_DEFAULT,
     checkHandoffAbsent: async (ctx, spec) =>
       (await identifyFile(ctx, ctx.key, spec)) === null,

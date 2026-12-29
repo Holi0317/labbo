@@ -62,7 +62,7 @@ export const SshPipeArgsSchema = SshStepSchema.extend({
   ]),
 });
 
-export type SshPipeArgs = z.input<typeof SshPipeArgsSchema>;
+export type SshPipeArgsInput = z.input<typeof SshPipeArgsSchema>;
 
 /** Arguments of `writeFile`. */
 export const SshWriteFileArgsSchema = SshWriteFileOptionsSchema.extend({
@@ -74,7 +74,7 @@ export const SshWriteFileArgsSchema = SshWriteFileOptionsSchema.extend({
   secretReferences: SecretReferencesSchema.optional(),
 });
 
-export type SshWriteFileArgs = z.input<typeof SshWriteFileArgsSchema>;
+export type SshWriteFileArgsInput = z.input<typeof SshWriteFileArgsSchema>;
 
 /** Result of a remote command. */
 export interface SshExecResult {
@@ -98,9 +98,9 @@ export interface SshTarget {
   /** Run one command on the target host. */
   exec(args: SshStepInput): Promise<SshExecResult>;
   /** Run one command with literal or secret-backed stdin. */
-  pipeExec(args: SshPipeArgs): Promise<SshExecResult>;
+  pipeExec(args: SshPipeArgsInput): Promise<SshExecResult>;
   /** Write a file on the target host over SFTP. */
-  writeFile(args: SshWriteFileArgs): Promise<void>;
+  writeFile(args: SshWriteFileArgsInput): Promise<void>;
 }
 
 /**

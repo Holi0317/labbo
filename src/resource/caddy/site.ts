@@ -4,15 +4,19 @@ import { defineModel } from "../../runtime/model.ts";
 import { caddyIngress, INGRESS_KEY, type CaddyDeployStatus } from "./config.ts";
 import { SiteSchema } from "./schema.ts";
 
-const SiteSpec = SiteSchema.extend({ preventDestroy: z.boolean().optional() });
-const Identity = z.strictObject({ incarnation: z.uuid() });
+/** Site definition with optional protection against resource destruction. */
+const SiteSpecSchema = SiteSchema.extend({
+  preventDestroy: z.boolean().optional(),
+});
+/** Incarnation recorded for site destruction. */
+const IdentitySchema = z.strictObject({ incarnation: z.uuid() });
 const INCARNATION = "site/incarnation";
 const TARGET = `CaddyIngress/${INGRESS_KEY}`;
 
 /** Each application declares only its own exposure, after applying its upstreams. */
 export interface CaddySiteResource {
   key: string;
-  spec: z.input<typeof SiteSpec>;
+  spec: z.input<typeof SiteSpecSchema>;
 }
 
 function checkKey(key: string, name: string) {
@@ -24,7 +28,7 @@ function checkKey(key: string, name: string) {
 
 export const caddySite = defineModel({
   name: "CaddySite",
-  spec: SiteSpec,
+  spec: SiteSpecSchema,
   snapshotSpec: ({
     name,
     enabled,
@@ -78,7 +82,7 @@ export const caddySite = defineModel({
     deployment,
   ownership: {
     target: () => TARGET,
-    destroySpec: Identity,
+    destroySpec: IdentitySchema,
     protect: (spec) => spec.preventDestroy === true,
     check: async ({ ctx, key, spec, destroySpec }) => {
       checkKey(key, spec.name);

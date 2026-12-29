@@ -1,5 +1,6 @@
 import * as z from "zod";
 
+/** Invocation row returned by the Restate admin SQL endpoint. */
 export const InvocationRowSchema = z.object({
   id: z.string(),
   target: z.string(),
@@ -9,12 +10,15 @@ export const InvocationRowSchema = z.object({
   last_failure: z.string().nullable().optional(),
 });
 
+/** Invocation row enriched with modification and completion timestamps. */
 export const InvocationDetailSchema = InvocationRowSchema.extend({
   modified_at: z.union([z.string(), z.number()]).nullable().optional(),
   completed_at: z.union([z.string(), z.number()]).nullable().optional(),
 });
 
+/** Outer envelope of a Restate admin SQL query result. */
 const QueryResultSchema = z.object({ rows: z.array(z.unknown()) });
+/** Message returned by the Restate admin API on failure. */
 const ErrorBodySchema = z.object({ message: z.string() });
 
 export type InvocationRow = z.infer<typeof InvocationRowSchema>;

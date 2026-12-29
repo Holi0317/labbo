@@ -17,7 +17,7 @@ import { ZitadelDestroyArgsSchema } from "./project.ts";
 import {
   managedProjectId,
   managedUserId,
-  providerId,
+  ProviderIdSchema,
   requireId,
   requireIncarnation,
   requireOrg,
@@ -28,6 +28,7 @@ import {
   zitadelTarget,
 } from "./managed.ts";
 
+/** Desired direct grant for a user in a Zitadel project. */
 export const ZitadelGrantSpecSchema = ZitadelTargetSchema.extend({
   /** Numeric user ID or exact login name. */
   user: z.string().min(1),
@@ -37,7 +38,7 @@ export const ZitadelGrantSpecSchema = ZitadelTargetSchema.extend({
   roleKeys: z.array(z.string()).default([]),
 });
 
-export type ZitadelGrantSpec = z.input<typeof ZitadelGrantSpecSchema>;
+export type ZitadelGrantSpecInput = z.input<typeof ZitadelGrantSpecSchema>;
 
 export interface ZitadelGrantRefreshResult {
   converged: boolean;
@@ -62,7 +63,7 @@ export interface ZitadelGrantApplyResult {
 
 export interface ZitadelGrantResource {
   key: string;
-  spec: ZitadelGrantSpec;
+  spec: ZitadelGrantSpecInput;
 }
 
 /** Role lists are sets, so API ordering is not drift. */
@@ -75,11 +76,12 @@ export function sameRoleKeys(a: string[], b: string[]): boolean {
   );
 }
 
-const grantBinding = z.strictObject({
-  orgId: providerId,
-  projectId: providerId,
-  userId: providerId,
-  grantId: providerId,
+/** Provider identities that must match before removing a managed direct grant. */
+const GrantBindingSchema = z.strictObject({
+  orgId: ProviderIdSchema,
+  projectId: ProviderIdSchema,
+  userId: ProviderIdSchema,
+  grantId: ProviderIdSchema,
 });
 
 function verifyDirectGrant(grant: Json, orgId: string): string {
@@ -174,7 +176,7 @@ export const zitadelGrant = defineModel({
               ? verifyDirectGrant(existing, spec.orgId)
               : undefined;
           if (managedBinding !== undefined) {
-            const bound = grantBinding.parse(managedBinding);
+            const bound = GrantBindingSchema.parse(managedBinding);
             requireIncarnation(
               bound.userId === userId &&
                 bound.projectId === projectId &&
@@ -247,7 +249,7 @@ export const zitadelGrant = defineModel({
 
   ownership: {
     target: (spec) => zitadelTarget(spec, spec.project, spec.user),
-    destroySpec: grantBinding,
+    destroySpec: GrantBindingSchema,
     check: async ({ ctx, spec, destroySpec }) =>
       await withZitadelApi(ctx, spec, async (api) => {
         const grant = await findGrant(
@@ -264,7 +266,7 @@ export const zitadelGrant = defineModel({
       }),
     bind: ({ spec, applied, refreshed, previous }) =>
       verifiedBinding(
-        grantBinding,
+        GrantBindingSchema,
         applied,
         previous,
         (proof) =>

@@ -16,7 +16,8 @@ const INVOCATION_STATUSES = [
   "completed",
 ] as const;
 
-const limitSchema = z.coerce.number().int().min(1).max(1000);
+/** Maximum number of invocations to return from the admin query. */
+const RunLimitSchema = z.coerce.number().int().min(1).max(1000);
 
 export function runsCommand(dependencies: CliDependencies) {
   return new Command("runs")
@@ -38,7 +39,7 @@ export function runsCommand(dependencies: CliDependencies) {
     .option(
       "--limit <count>",
       "Maximum number of invocations to list (1-1000)",
-      (value) => limitSchema.parse(value),
+      (value) => RunLimitSchema.parse(value),
       25,
     )
     .action(async (opts) => {

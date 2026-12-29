@@ -1,6 +1,6 @@
-import type { CaddyConfigSpec } from "../../resource/caddy/config.ts";
+import type { CaddyConfigSpecInput } from "../../resource/caddy/config.ts";
 
-export const ingressConfig: CaddyConfigSpec = {
+export const ingressConfig: CaddyConfigSpecInput = {
   ssh: "athena",
   dynamicDns: {
     tokenEnv: "CLOUDFLARE_API_TOKEN",

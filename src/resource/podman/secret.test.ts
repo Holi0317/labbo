@@ -13,9 +13,9 @@ import type { ObjectContext } from "@restatedev/restate-sdk";
 import { afterEach, expect, it, vi } from "vitest";
 import { modelRoutes, RESOURCE_STATE_KEY } from "../../runtime/model.ts";
 import { secretStore } from "../../secrets/store.ts";
-import type { SshPipeArgs } from "../ssh/service.ts";
+import type { SshPipeArgsInput } from "../ssh/service.ts";
 import { SshStepSchema, type SshStepInput } from "../ssh/step.ts";
-import { podmanSecret, type PodmanSecretSpec } from "./secret.ts";
+import { podmanSecret, type PodmanSecretSpecInput } from "./secret.ts";
 
 const secret = "db-password";
 const secretId = "a".repeat(25);
@@ -24,7 +24,7 @@ const cid = "a".repeat(64);
 const pid = "b".repeat(64);
 const privateValue = "fixture-plaintext-do-not-log";
 const routes = modelRoutes(podmanSecret).object;
-const spec: PodmanSecretSpec = { ssh: "athena", secretRef: secret };
+const spec: PodmanSecretSpecInput = { ssh: "athena", secretRef: secret };
 const owner = "TestWorkflow";
 const directories: string[] = [];
 
@@ -174,7 +174,7 @@ async function fixture(
         spec: _spec,
         stdin,
         ...step
-      }: SshPipeArgs & { spec: unknown }) => {
+      }: SshPipeArgsInput & { spec: unknown }) => {
         expect(stdin).toEqual({
           secretRef: secret,
           stripNewlines: true,

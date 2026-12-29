@@ -4,15 +4,15 @@ import * as z from "zod";
 import { sha256 } from "../common/checksum.ts";
 import {
   createModelOwnership,
-  ManagedApplyInput,
-  OverrideInput,
-  RetirementInput,
+  ManagedApplyInputSchema,
+  OverrideInputSchema,
+  RetirementInputSchema,
   type ClaimStatus,
   type DestroyReceipt,
   type ForgetReceipt,
-  HandoffInput,
+  HandoffInputSchema,
   type HandoffReceipt,
-  TransferInput,
+  TransferInputSchema,
   type ModelOwnershipOptions,
 } from "./ownership.ts";
 
@@ -236,7 +236,9 @@ type CustomHandlers<Spec extends z.ZodType, Methods> = [string] extends [
 interface ManagedHandlers<Input, Result> {
   applyManaged: (
     ctx: restate.ObjectContext,
-    input: Omit<z.input<typeof ManagedApplyInput>, "input"> & { input: Input },
+    input: Omit<z.input<typeof ManagedApplyInputSchema>, "input"> & {
+      input: Input;
+    },
   ) => Promise<{
     result: Awaited<Result>;
     converged: boolean;
@@ -244,22 +246,24 @@ interface ManagedHandlers<Input, Result> {
   }>;
   overrideApply: (
     ctx: restate.ObjectContext,
-    input: Omit<z.input<typeof OverrideInput>, "input"> & { input: Input },
+    input: Omit<z.input<typeof OverrideInputSchema>, "input"> & {
+      input: Input;
+    },
   ) => Promise<{ result: Awaited<Result>; claim: ClaimStatus }>;
   ownershipStatus: (
     ctx: restate.ObjectSharedContext,
   ) => Promise<ClaimStatus | null>;
   destroyManaged: (
     ctx: restate.ObjectContext,
-    input: z.input<typeof RetirementInput>,
+    input: z.input<typeof RetirementInputSchema>,
   ) => Promise<DestroyReceipt>;
   forgetManaged: (
     ctx: restate.ObjectContext,
-    input: z.input<typeof RetirementInput>,
+    input: z.input<typeof RetirementInputSchema>,
   ) => Promise<ForgetReceipt>;
   handoffManaged: (
     ctx: restate.ObjectContext,
-    input: z.input<typeof HandoffInput>,
+    input: z.input<typeof HandoffInputSchema>,
   ) => Promise<HandoffReceipt>;
 }
 
@@ -657,7 +661,7 @@ export function defineModel<
 
   const ownershipHandlers = ownership && {
     applyManaged: async (ctx: restate.ObjectContext, input: unknown) => {
-      const request = parseInput(ManagedApplyInput, input);
+      const request = parseInput(ManagedApplyInputSchema, input);
       const call = apply.parse(ctx, request.input);
       const spec = await resolve(ctx, call.spec);
       const { state, managedBinding, createOnly } = await ownership.start(
@@ -681,7 +685,7 @@ export function defineModel<
       return { result, converged: refreshed.converged, claim };
     },
     overrideApply: async (ctx: restate.ObjectContext, input: unknown) => {
-      const request = parseInput(OverrideInput, input);
+      const request = parseInput(OverrideInputSchema, input);
       const call = apply.parse(ctx, request.input);
       const spec = await resolve(ctx, call.spec);
       const { claim, managedBinding } = await ownership.override(
@@ -698,18 +702,18 @@ export function defineModel<
     },
     ownershipStatus: restate.handlers.object.shared(ownership.status),
     destroyManaged: async (ctx: restate.ObjectContext, input: unknown) =>
-      await ownership.destroy(ctx, parseInput(RetirementInput, input)),
+      await ownership.destroy(ctx, parseInput(RetirementInputSchema, input)),
     forgetManaged: async (ctx: restate.ObjectContext, input: unknown) =>
-      await ownership.forget(ctx, parseInput(RetirementInput, input)),
+      await ownership.forget(ctx, parseInput(RetirementInputSchema, input)),
     handoffManaged: restate.handlers.object.exclusive(
       { ingressPrivate: true },
       async (ctx, input: unknown) =>
-        await ownership.handoff(ctx, parseInput(HandoffInput, input)),
+        await ownership.handoff(ctx, parseInput(HandoffInputSchema, input)),
     ),
     transferManaged: restate.handlers.object.exclusive(
       { ingressPrivate: true },
       async (ctx, input: unknown) =>
-        await ownership.transfer(ctx, parseInput(TransferInput, input)),
+        await ownership.transfer(ctx, parseInput(TransferInputSchema, input)),
     ),
     resolveManagedTarget: restate.handlers.object.exclusive(
       { ingressPrivate: true },

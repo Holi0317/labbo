@@ -23,7 +23,8 @@ import { resolveSshPin } from "../ssh/target.ts";
 const LIST_NAME_RE = /^[a-z0-9][a-z0-9._-]*$/;
 const SIGNING_PATH_RE =
   /^\/(?:etc\/apt\/keyrings|usr\/share\/keyrings)\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:gpg|asc)$/;
-const cleanupSpec = z.strictObject({
+/** Host and identity of the APT list file bound for removal. */
+const CleanupSpecSchema = z.strictObject({
   ssh: SshProfileNameSchema,
   identity: FileIdentitySchema,
 });
@@ -34,6 +35,7 @@ const COMPONENT_RE = /^[a-z0-9][a-z0-9.+-]*$/i;
 const UNKNOWN_PLACEHOLDER_RE = /\{\{(?!codename\}\})[A-Za-z0-9._-]+\}\}/;
 const CODENAME_RE = /\{\{codename\}\}/g;
 
+/** A repository or key URL with an optional codename placeholder. */
 const HttpUrlSchema = z
   .string()
   .min(1)
@@ -57,6 +59,7 @@ const SuiteSchema = z
     return stripped === "" ? value === "{{codename}}" : SUITE_RE.test(stripped);
   }, "invalid suite (may use the {{codename}} placeholder)");
 
+/** Desired signed APT repository and its generated list entry. */
 export const AptRepositorySpecSchema = z.strictObject({
   /** Name of the SSH connection profile. */
   ssh: SshProfileNameSchema.optional(),
@@ -272,7 +275,7 @@ export const aptRepository = defineModel({
       if (
         managedBinding !== undefined &&
         expectedIdentity !== null &&
-        expectedIdentity !== cleanupSpec.parse(managedBinding).identity
+        expectedIdentity !== CleanupSpecSchema.parse(managedBinding).identity
       ) {
         throw new TerminalError("APT source list incarnation changed");
       }
@@ -307,7 +310,7 @@ export const aptRepository = defineModel({
 
   ownership: {
     target: ({ fingerprint }) => fingerprint,
-    destroySpec: cleanupSpec,
+    destroySpec: CleanupSpecSchema,
     check: async ({ ctx, spec, destroySpec }) => {
       const identity = await identifyFile(ctx, listFilePath(spec), spec);
       if (identity !== null && identity !== destroySpec.identity) {

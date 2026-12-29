@@ -1,7 +1,12 @@
 import type { ObjectContext } from "@restatedev/restate-sdk";
 import { expect, it, vi } from "vitest";
 import { modelRoutes } from "../../runtime/model.ts";
-import type { Json, ZitadelApi, ZitadelApiCall, ZitadelTarget } from "./api.ts";
+import type {
+  Json,
+  ZitadelApi,
+  ZitadelApiCall,
+  ZitadelTargetInput,
+} from "./api.ts";
 import { zitadelGrant } from "./grant.ts";
 import { zitadelOidcApp } from "./oidc-app.ts";
 import { zitadelProject } from "./project.ts";
@@ -21,7 +26,7 @@ vi.mock("./api.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   withZitadelApi: async <Result>(
     ctx: ObjectContext,
-    target: ZitadelTarget,
+    target: ZitadelTargetInput,
     consume: (api: ZitadelApi) => Promise<Result>,
   ) =>
     await ctx.run("consume-op-secret", () =>
@@ -69,7 +74,7 @@ const grantRow = {
 };
 
 function fakeApi(
-  respond: (request: ZitadelApiCall, target: ZitadelTarget) => Json,
+  respond: (request: ZitadelApiCall, target: ZitadelTargetInput) => Json,
 ) {
   const state = new Map<string, unknown>();
   const journal: unknown[] = [];
@@ -87,16 +92,18 @@ function fakeApi(
     },
   } as unknown as ObjectContext;
   let defaultOrg = org;
-  const calls = vi.fn((request: ZitadelApiCall, connection: ZitadelTarget) => {
-    const effectiveOrg = connection.orgId ?? defaultOrg;
-    const path = request.path.replace(/^\/management\/v1/, "");
-    if (path === "/orgs/me") return { org: { id: effectiveOrg } };
-    if (path === "/projects/200" && request.method === "GET") {
+  const calls = vi.fn(
+    (request: ZitadelApiCall, connection: ZitadelTargetInput) => {
+      const effectiveOrg = connection.orgId ?? defaultOrg;
+      const path = request.path.replace(/^\/management\/v1/, "");
+      if (path === "/orgs/me") return { org: { id: effectiveOrg } };
+      if (path === "/projects/200" && request.method === "GET") {
+        return respond({ ...request, path }, connection);
+      }
       return respond({ ...request, path }, connection);
-    }
-    return respond({ ...request, path }, connection);
-  });
-  transports.set(ctx, (connection: ZitadelTarget): ZitadelApi => ({
+    },
+  );
+  transports.set(ctx, (connection: ZitadelTargetInput): ZitadelApi => ({
     call: async (request) => ({
       status: 200,
       body: calls(request, connection),

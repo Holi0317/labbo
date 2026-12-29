@@ -1,7 +1,8 @@
 import * as z from "zod";
 import * as zu from "../../zod-utils/index.ts";
 
-export const Identifier = z
+/** Identifier used for site names, upstream names, and the Caddy unit name. */
+export const IdentifierSchema = z
   .string()
   .min(1)
   .max(63)
@@ -10,7 +11,8 @@ export const Identifier = z
     "must start with a letter or number and contain only letters, numbers, '.', '_', or '-'",
   );
 
-const Hostname = z
+/** ASCII DNS hostname without a scheme, port, or path. */
+const HostnameSchema = z
   .string()
   .min(1)
   .max(253)
@@ -19,27 +21,31 @@ const Hostname = z
     "must be an ASCII DNS hostname without a scheme, port, or path",
   );
 
-export const TsNetServiceHostname = Hostname.refine((host) => {
+/** Tailscale Service hostname eligible for a Tailscale HTTPS certificate. */
+export const TsNetServiceHostnameSchema = HostnameSchema.refine((host) => {
   const labels = host.split(".").map((label) => label.toLowerCase());
   return labels.length === 4 && labels[2] === "ts" && labels[3] === "net";
 }, "must be a <service>.<tailnet>.ts.net Tailscale Service FQDN; deeper names fail Tailscale HTTPS certificate issuance");
 
-export const Duration = z
+/** Caddy duration with millisecond, second, minute, or hour units. */
+export const DurationSchema = z
   .string()
   .regex(
     /^\d+(?:ms|s|m|h)(?:\d+(?:ms|s|m|h))*$/,
     "must be a Caddy duration such as 5s or 1m30s",
   );
 
-export const HeaderValues = z.record(
+/** Header names mapped to non-empty lists of non-empty values. */
+export const HeaderValuesSchema = z.record(
   z.string().min(1),
   z.array(z.string().min(1)).min(1),
 );
 
-const HeaderOperations = z
+/** At least one operation to set, append, or delete headers. */
+const HeaderOperationsSchema = z
   .strictObject({
-    set: HeaderValues.optional(),
-    add: HeaderValues.optional(),
+    set: HeaderValuesSchema.optional(),
+    add: HeaderValuesSchema.optional(),
     delete: z.array(z.string().min(1)).min(1).optional(),
   })
   .refine(
@@ -50,33 +56,37 @@ const HeaderOperations = z
     "must define at least one header operation",
   );
 
-const HeadersMiddleware = z
+/** Header operations for requests, responses, or both. */
+const HeadersMiddlewareSchema = z
   .strictObject({
-    request: HeaderOperations.optional(),
-    response: HeaderOperations.optional(),
+    request: HeaderOperationsSchema.optional(),
+    response: HeaderOperationsSchema.optional(),
   })
   .refine(
     (value) => value.request !== undefined || value.response !== undefined,
     "must define request or response header operations",
   );
 
-const EncodeMiddleware = z.strictObject({
+/** Allowed response encodings for Caddy's encode middleware. */
+const EncodeMiddlewareSchema = z.strictObject({
   encodings: z.array(z.enum(["gzip", "zstd", "identity"])).min(1),
 });
 
+/** At least one header or encoding middleware handler. */
 export const MiddlewareSchema = z
   .strictObject({
-    headers: HeadersMiddleware.optional(),
-    encode: EncodeMiddleware.optional(),
+    headers: HeadersMiddlewareSchema.optional(),
+    encode: EncodeMiddlewareSchema.optional(),
   })
   .refine(
     (value) => value.headers !== undefined || value.encode !== undefined,
     "must define at least one middleware handler",
   );
 
+/** One reverse proxy backend and its transport settings. */
 export const UpstreamSchema = z
   .strictObject({
-    name: Identifier,
+    name: IdentifierSchema,
     port: zu.port(),
     protocol: z.enum(["http", "h2c"]).default("http"),
     tls: z
@@ -95,6 +105,7 @@ export const UpstreamSchema = z
     }
   });
 
+/** Non-empty list of unique backends sharing one transport policy. */
 export const UpstreamsSchema = z
   .array(UpstreamSchema)
   .min(1)
@@ -128,19 +139,22 @@ export const UpstreamsSchema = z
     }
   });
 
+/** Probe settings for active backend health checks. */
 const ActiveHealthSchema = z.strictObject({
   uri: z.string().min(1),
-  interval: Duration.default("30s"),
-  timeout: Duration.default("5s"),
-  headers: HeaderValues.optional(),
+  interval: DurationSchema.default("30s"),
+  timeout: DurationSchema.default("5s"),
+  headers: HeaderValuesSchema.optional(),
 });
 
+/** Failure thresholds and status codes for passive backend health checks. */
 const PassiveHealthSchema = z.strictObject({
   maxFails: z.number().int().positive().default(3),
-  failDuration: Duration.default("30s"),
+  failDuration: DurationSchema.default("30s"),
   unhealthyStatus: z.array(z.number().int().min(100).max(599)).default([]),
 });
 
+/** Active health checks, passive health checks, or both. */
 export const HealthChecksSchema = z
   .strictObject({
     active: ActiveHealthSchema.optional(),
@@ -151,13 +165,15 @@ export const HealthChecksSchema = z
     "must define active or passive health checks",
   );
 
+/** Backend selection strategy and optional retry settings. */
 const LoadBalancingSchema = z.strictObject({
   policy: z.enum(["first", "ip_hash", "least_conn", "random", "uri_hash"]),
   retries: z.number().int().nonnegative().optional(),
-  tryDuration: Duration.optional(),
-  tryInterval: Duration.optional(),
+  tryDuration: DurationSchema.optional(),
+  tryInterval: DurationSchema.optional(),
 });
 
+/** Path-specific backend group matched by an absolute URL path. */
 const RouteSchema = z.strictObject({
   path: z
     .string()
@@ -170,11 +186,12 @@ const RouteSchema = z.strictObject({
   upstreams: UpstreamsSchema,
 });
 
-const SiteExposureSchema = {
+/** Proxy settings shared by public and tailnet exposures. */
+const SiteExposureShape = {
   upstreams: UpstreamsSchema.optional(),
   routes: z.array(RouteSchema).min(1).optional(),
   middleware: MiddlewareSchema.optional(),
-  forwardedHeaders: HeaderValues.optional(),
+  forwardedHeaders: HeaderValuesSchema.optional(),
   healthChecks: HealthChecksSchema.optional(),
   loadBalancing: LoadBalancingSchema.optional(),
 };
@@ -211,28 +228,32 @@ function refineExposure<
   });
 }
 
+/** Public hostname, TLS mode, and either site-wide backends or path routes. */
 export const PublicSiteSchema = refineExposure(
   z.strictObject({
-    host: Hostname,
+    host: HostnameSchema,
     tls: z.enum(["automatic", "internal", "off"]).default("automatic"),
-    ...SiteExposureSchema,
+    ...SiteExposureShape,
   }),
 );
 
+/** Tailnet Service hostname and either site-wide backends or path routes. */
 export const TailnetSiteSchema = refineExposure(
   z.strictObject({
-    host: TsNetServiceHostname,
-    ...SiteExposureSchema,
+    host: TsNetServiceHostnameSchema,
+    ...SiteExposureShape,
   }),
 );
 
+/** Named site with optional public and tailnet exposures. */
 export const SiteSchema = z.strictObject({
-  name: Identifier,
+  name: IdentifierSchema,
   enabled: z.boolean().default(true),
   public: PublicSiteSchema.optional(),
   tailnet: TailnetSiteSchema.optional(),
 });
 
+/** Site inventory with unique names and no conflicting enabled exposures. */
 export const InventorySchema = z
   .strictObject({
     sites: z.array(SiteSchema).default([]),
@@ -285,33 +306,36 @@ export const InventorySchema = z
     }
   });
 
-export type Inventory = z.infer<typeof InventorySchema>;
-export type PublicSite = z.infer<typeof PublicSiteSchema>;
-export type TailnetSite = z.infer<typeof TailnetSiteSchema>;
+export type Inventory = z.output<typeof InventorySchema>;
+export type PublicSite = z.output<typeof PublicSiteSchema>;
+export type TailnetSite = z.output<typeof TailnetSiteSchema>;
 
+/** Rendered Caddy JSON with its digest and included site names. */
 export const RenderedConfigSchema = z.strictObject({
   digest: zu.sha256Hex(),
   json: z.string().min(1),
-  siteNames: z.array(Identifier),
+  siteNames: z.array(IdentifierSchema),
 });
 
+/** Deployment receipt with digests, remote paths, and rollback status. */
 export const DeploymentSchema = z.strictObject({
   digest: zu.sha256Hex(),
   remoteDigest: zu.sha256Hex(),
   candidatePath: z.string().min(1),
   activePath: z.string().min(1),
-  serviceName: Identifier,
+  serviceName: IdentifierSchema,
   backupPath: z.string().optional(),
   rolledBack: z.boolean(),
   appliedAt: zu.utcDateTime(),
 });
 
+/** Cloudflare dynamic DNS settings for at least one DNS zone. */
 export const DynamicDnsSchema = z
   .strictObject({
     tokenEnv: z.literal("CLOUDFLARE_API_TOKEN").default("CLOUDFLARE_API_TOKEN"),
     domains: z.record(z.string().min(1), z.array(z.string().min(1)).min(1)),
-    checkInterval: Duration.default("5m"),
-    ttl: z.union([Duration, z.literal("auto")]).default("auto"),
+    checkInterval: DurationSchema.default("5m"),
+    ttl: z.union([DurationSchema, z.literal("auto")]).default("auto"),
     versions: z
       .strictObject({
         ipv4: z.boolean().default(true),
@@ -324,16 +348,19 @@ export const DynamicDnsSchema = z
     "must configure at least one DNS zone",
   );
 
+/** Shared CLI arguments for the site inventory and dynamic DNS settings. */
 const GlobalArgumentsSchema = z.strictObject({
   inventory: InventorySchema.default({ sites: [] }),
   dynamicDns: DynamicDnsSchema.optional(),
 });
 
+/** Fleet and host selectors for a remote Caddy target. */
 export const RemoteSchema = z.strictObject({
   fleet: z.string().min(1),
   host: z.string().min(1),
 });
 
+/** Shared CLI arguments for rendering and deploying Caddy configuration. */
 export const ConfigGlobalArgumentsSchema = GlobalArgumentsSchema.extend({
   remote: RemoteSchema.optional(),
   configDirectory: z
@@ -349,12 +376,14 @@ export const ConfigGlobalArgumentsSchema = GlobalArgumentsSchema.extend({
     .min(1)
     .regex(/\S+/, "must not contain whitespace")
     .default("localhost/caddy-cloudflare-ddns:2.11.4"),
-  serviceName: Identifier.default("caddy.service"),
+  serviceName: IdentifierSchema.default("caddy.service"),
   timeoutSeconds: z.number().int().positive().default(300),
 });
 
+/** CLI arguments identifying the configuration to validate. */
 export const ValidateArgumentsSchema = ConfigGlobalArgumentsSchema.extend({
   configName: z.string().min(1).default("current"),
 });
 
+/** CLI arguments for applying a named configuration. */
 export const ApplyArgumentsSchema = ValidateArgumentsSchema;

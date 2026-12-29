@@ -9,8 +9,8 @@ import {
   createSshProfileRegistry,
   sshProfileRegistry,
 } from "../ssh/profiles.ts";
-import type { SshPipeArgs } from "../ssh/service.ts";
-import { valkeyUser, type ValkeyUserSpec } from "./user.ts";
+import type { SshPipeArgsInput } from "../ssh/service.ts";
+import { valkeyUser, type ValkeyUserSpecInput } from "./user.ts";
 
 const first = {
   host: "cache.example",
@@ -45,7 +45,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const routes = modelRoutes(valkeyUser).object;
 const owner = "CacheWorkflow";
-const spec: ValkeyUserSpec = {
+const spec: ValkeyUserSpecInput = {
   userName: "cache-user",
   adminSecretRef: "acl/admin",
 };
@@ -89,7 +89,7 @@ function fakeContext({ exists = true, exerciseScript = false } = {}) {
     set: (key: string, value: unknown) => state.set(key, value),
     clear: (key: string) => state.delete(key),
     objectClient: () => ({
-      pipeExec: async (input: SshPipeArgs) => {
+      pipeExec: async (input: SshPipeArgsInput) => {
         const request = input.env?.VALKEY_ACL_REQUEST;
         if (request === undefined) throw new Error("Missing ACL request");
         const [, , , , [operation]] = JSON.parse(request) as [

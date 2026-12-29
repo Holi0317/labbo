@@ -6,8 +6,7 @@ import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget } from "../ssh/service.ts";
 import { configuredSshProfile } from "../ssh/target.ts";
 
-/** Valkey ACLs are managed over the container-local Unix socket. */
-
+/** Connection settings for managing ACLs over Valkey's container-local Unix socket. */
 export const ValkeyTargetSpecSchema = z.strictObject({
   /** Name of the SSH connection profile. */
   ssh: SshProfileNameSchema.optional(),
@@ -72,6 +71,7 @@ export function valkeyUserIdentity(
   ]);
 }
 
+/** Observed ACL rules and password status without password hashes. */
 const AclUserSchema = z.strictObject({
   on: z.boolean(),
   nopass: z.boolean(),

@@ -21,5 +21,7 @@ export const adminUrlOption = () =>
 export const jsonOption = () =>
   new Option("--json", "Print machine-readable JSON output");
 
-const nonempty = z.string().min(1);
-export const parsePositional = (value: string) => nonempty.parse(value);
+/** A required positional argument supplied on the command line. */
+const PositionalArgumentSchema = z.string().min(1);
+export const parsePositional = (value: string) =>
+  PositionalArgumentSchema.parse(value);

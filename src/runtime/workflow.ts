@@ -4,7 +4,7 @@ import { sshTarget, type SshTarget } from "../resource/ssh/service.ts";
 import { modelErrorMessage } from "./model.ts";
 import {
   AuditReasonSchema,
-  TransferInput,
+  TransferInputSchema,
   type ClaimStatus,
   type DestroyReceipt,
   type ForgetReceipt,
@@ -136,18 +136,27 @@ const program = new Map<
     adoptFrom: ReadonlySet<string>;
   }
 >();
-const runInput = z.strictObject({
+/** Single-use workflow invocation ID and its input. */
+const RunInputSchema = z.strictObject({
   runId: z.string().min(1),
   input: z.unknown(),
 });
-const generationInput = z.strictObject({ generation: z.int().nonnegative() });
-const destroyInput = generationInput.extend({ confirm: z.string() });
-const handoffInput = generationInput.extend({
+/** Expected inventory generation for a cleanup operation. */
+const GenerationInputSchema = z.strictObject({
+  generation: z.int().nonnegative(),
+});
+/** Inventory generation and workflow name confirmation for destruction. */
+const DestroyInputSchema = GenerationInputSchema.extend({
+  confirm: z.string(),
+});
+/** Inventory generation and audited resource to relinquish. */
+const HandoffInputSchema = GenerationInputSchema.extend({
   model: z.string().min(1),
   key: z.string().min(1),
   reason: AuditReasonSchema,
 });
-const ownerTransferInput = TransferInput.extend({
+/** Resource address and claim details for an ownership transfer. */
+const OwnerTransferInputSchema = TransferInputSchema.extend({
   model: z.string().min(1),
   key: z.string().min(1),
 });
@@ -254,7 +263,7 @@ async function settleTransfer(
 }
 
 async function transferOut(ctx: restate.ObjectContext, input: unknown) {
-  const parsed = ownerTransferInput.safeParse(input);
+  const parsed = OwnerTransferInputSchema.safeParse(input);
   if (
     !parsed.success ||
     parsed.data.owner !== ctx.key ||
@@ -306,7 +315,7 @@ async function transferOut(ctx: restate.ObjectContext, input: unknown) {
 }
 
 async function runOwned(ctx: restate.ObjectContext, input: unknown) {
-  const execution = runInput.safeParse(input);
+  const execution = RunInputSchema.safeParse(input);
   if (!execution.success)
     throw new restate.TerminalError("invalid workflow run input");
   const definition = program.get(ctx.key);
@@ -460,7 +469,9 @@ async function retire(
   input: unknown,
   destroy: boolean,
 ) {
-  const parsed = (destroy ? destroyInput : generationInput).safeParse(input);
+  const parsed = (
+    destroy ? DestroyInputSchema : GenerationInputSchema
+  ).safeParse(input);
   if (!parsed.success)
     throw new restate.TerminalError(
       "an exact inventory generation is required",
@@ -557,7 +568,7 @@ async function retire(
 }
 
 async function forget(ctx: restate.ObjectContext, input: unknown) {
-  const parsed = handoffInput.safeParse(input);
+  const parsed = HandoffInputSchema.safeParse(input);
   if (!parsed.success)
     throw new restate.TerminalError(
       "workflow forget requires a model, key, generation and audit reason",

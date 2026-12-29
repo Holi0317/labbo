@@ -23,6 +23,7 @@ for (const [name, argv] of Object.entries(SCRIPT_INTERPRETERS)) {
   }
 }
 
+/** Interpreter preset or custom argv template for a remote script. */
 const ShellSchema = z
   .union([
     z.enum(Object.keys(SCRIPT_INTERPRETERS) as Interpreter[]),
@@ -55,8 +56,10 @@ const RunSchema = z.union([
   }),
 ]);
 
+/** Positive remote operation timeout in seconds, defaulting to five minutes. */
 export const SshTimeoutSchema = z.int().positive().default(300);
 
+/** Remote command and the execution options passed to the SSH runner. */
 export const SshStepSchema = z.strictObject({
   run: RunSchema,
   /** Overrides for the runner's base environment. */

@@ -39,7 +39,7 @@ const NETWORK_SCRIPT = readFileSync(
 );
 
 /** Identifies the Podman network created by a managed apply, not just its source. */
-const NetworkProof = z.strictObject({
+const NetworkProofSchema = z.strictObject({
   name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/),
   id: z.string().regex(/^[a-f0-9]{64}$/),
   created: z
@@ -60,17 +60,17 @@ const LayoutSchema = z.strictObject({
   fragment: z.string(),
 });
 /** Artifacts bound for retirement, without unit contents or secret references. */
-const UnitDestroySpec = LayoutSchema.extend({
+const UnitDestroySpecSchema = LayoutSchema.extend({
   ssh: SshProfileNameSchema,
   identity: FileIdentitySchema,
   links: z.array(LinkSchema),
-  network: NetworkProof.optional(),
+  network: NetworkProofSchema.optional(),
 });
 type Link = z.output<typeof LinkSchema>;
 type Layout = z.output<typeof LayoutSchema>;
-type UnitArtifacts = z.output<typeof UnitDestroySpec>;
+type UnitArtifacts = z.output<typeof UnitDestroySpecSchema>;
 type UnitExec = SshTarget["exec"];
-type NetworkProof = z.output<typeof NetworkProof>;
+type NetworkProof = z.output<typeof NetworkProofSchema>;
 
 /** Desired state of a system unit or Quadlet, independent of one-off actions. */
 export const SystemdUnitSpecSchema = z.strictObject({
@@ -258,7 +258,7 @@ async function showUnit(exec: UnitExec, service: string) {
 }
 
 /** Link inspection or a refusal to remove links that no longer match. */
-const LinkResult = z.union([
+const LinkResultSchema = z.union([
   z.strictObject({ links: z.array(LinkSchema) }),
   z.strictObject({ blocked: z.string() }),
 ]);
@@ -273,7 +273,7 @@ async function unitLinks(exec: UnitExec, layout: Layout, disable?: Link[]) {
     },
     timeoutSec: 60,
   });
-  return LinkResult.parse(JSON.parse(result.stdout));
+  return LinkResultSchema.parse(JSON.parse(result.stdout));
 }
 
 async function readLinks(exec: UnitExec, layout: Layout): Promise<Link[]> {
@@ -364,10 +364,10 @@ function unsupported(
 }
 
 /** Replies from the host-side Quadlet network lifecycle helper. */
-const NetworkResult = z.union([
+const NetworkResultSchema = z.union([
   z.strictObject({
-    proof: NetworkProof.extend({
-      marker: NetworkProof.shape.marker.nullable(),
+    proof: NetworkProofSchema.extend({
+      marker: NetworkProofSchema.shape.marker.nullable(),
     }).nullable(),
   }),
   z.strictObject({ outcome: z.enum(["removed", "alreadyAbsent"]) }),
@@ -375,7 +375,7 @@ const NetworkResult = z.union([
   z.strictObject({ error: z.string() }),
   z.strictObject({ ok: z.literal(true) }),
 ]);
-type NetworkResult = z.output<typeof NetworkResult>;
+type NetworkResult = z.output<typeof NetworkResultSchema>;
 
 async function networkOperation(
   exec: UnitExec,
@@ -400,7 +400,7 @@ async function networkOperation(
     },
     timeoutSec: 120,
   });
-  const checked = NetworkResult.parse(JSON.parse(result.stdout));
+  const checked = NetworkResultSchema.parse(JSON.parse(result.stdout));
   if ("error" in checked) throw new Error(checked.error);
   return checked;
 }
@@ -650,7 +650,7 @@ export const systemdUnit = defineModel({
       const previous =
         managedBinding === undefined
           ? undefined
-          : UnitDestroySpec.parse(managedBinding);
+          : UnitDestroySpecSchema.parse(managedBinding);
       let written;
       if (spec.content !== undefined) {
         if (isQuadlet(key) && spec.enabled !== undefined)
@@ -817,7 +817,7 @@ export const systemdUnit = defineModel({
   snapshotApplyResult: ({ changed, action }) => ({ changed, action }),
   ownership: {
     target: (spec) => spec.fingerprint,
-    destroySpec: UnitDestroySpec,
+    destroySpec: UnitDestroySpecSchema,
     // Forgetting an assertion about an external unit leaves the host untouched.
     protect: (spec) =>
       spec.content !== undefined &&

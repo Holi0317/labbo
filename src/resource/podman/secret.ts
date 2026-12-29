@@ -26,26 +26,32 @@ const SECRET_OPERATION = readFileSync(
   "utf8",
 );
 
-const secretIdSchema = z.string().regex(/^[0-9a-f]{25}$/);
-const storeSchema = z.string().regex(/^\d+:\/[^\r\n]*$/);
-const targetSchema = z.tuple([z.string().min(1), storeSchema]);
-const bindingSchema = z.strictObject({
+/** Identifier of a Podman secret incarnation. */
+const SecretIdSchema = z.string().regex(/^[0-9a-f]{25}$/);
+/** Remote user ID and Podman storage path identifying the secret store. */
+const StoreSchema = z.string().regex(/^\d+:\/[^\r\n]*$/);
+/** Persisted target tuple: SSH host fingerprint and Podman store identity. */
+const TargetSchema = z.tuple([z.string().min(1), StoreSchema]);
+/** Profile and secret ID needed to remove the bound incarnation. */
+const BindingSchema = z.strictObject({
   ssh: SshProfileNameSchema,
-  secretId: secretIdSchema,
+  secretId: SecretIdSchema,
 });
-const probeSchema = z.strictObject({
-  store: storeSchema,
-  secretId: secretIdSchema.nullable(),
+/** Store identity and the matching secret ID, if present. */
+const ProbeSchema = z.strictObject({
+  store: StoreSchema,
+  secretId: SecretIdSchema.nullable(),
 });
-const appliedSchema = z.strictObject({
-  secretId: secretIdSchema,
+/** ID and creation status returned by the apply operation. */
+const AppliedSchema = z.strictObject({
+  secretId: SecretIdSchema,
   created: z.boolean(),
 });
 
 function operation(
   key: string,
   action: "probe" | "apply" | "destroy",
-  binding?: z.output<typeof probeSchema>,
+  binding?: z.output<typeof ProbeSchema>,
 ): SshStepInput {
   return {
     run: { script: SECRET_OPERATION, shell: "python" },
@@ -66,14 +72,14 @@ async function probe(ctx: ObjectContext, key: string, ssh: string) {
   const result = await sshTarget(ctx, ssh).exec(operation(key, "probe"));
   if (result.exitCode !== 0)
     throw new Error(`Podman secret probe failed: ${result.stderr.trim()}`);
-  return parseUnblockedResult(probeSchema, result.stdout);
+  return parseUnblockedResult(ProbeSchema, result.stdout);
 }
 
 async function remove(
   ctx: ObjectContext,
   key: string,
   ssh: string,
-  binding: z.output<typeof probeSchema>,
+  binding: z.output<typeof ProbeSchema>,
 ): Promise<DestroyResult> {
   const result = await sshTarget(ctx, ssh).exec(
     operation(key, "destroy", binding),
@@ -83,6 +89,7 @@ async function remove(
   return RemoteRemovalResultSchema.parse(JSON.parse(result.stdout));
 }
 
+/** Desired Podman secret sourced from a logical secret reference. */
 export const PodmanSecretSpecSchema = z.strictObject({
   secretRef: SecretRefSchema,
   /** Name of the SSH connection profile. */
@@ -91,7 +98,7 @@ export const PodmanSecretSpecSchema = z.strictObject({
   preventDestroy: z.boolean().default(false),
 });
 
-export type PodmanSecretSpec = z.input<typeof PodmanSecretSpecSchema>;
+export type PodmanSecretSpecInput = z.input<typeof PodmanSecretSpecSchema>;
 
 export interface PodmanSecretRefreshResult {
   converged: boolean;
@@ -105,7 +112,7 @@ export interface PodmanSecretApplyResult {
 
 export interface PodmanSecretResource {
   key: string;
-  spec: PodmanSecretSpec;
+  spec: PodmanSecretSpecInput;
 }
 
 export const podmanSecret = defineModel({
@@ -159,13 +166,13 @@ export const podmanSecret = defineModel({
       });
       if (result.exitCode !== 0)
         throw new Error("Podman secret creation could not be confirmed");
-      return parseUnblockedResult(appliedSchema, result.stdout);
+      return parseUnblockedResult(AppliedSchema, result.stdout);
     },
   },
 
   ownership: {
     target: (spec) => JSON.stringify([spec.fingerprint, spec.before.store]),
-    destroySpec: bindingSchema,
+    destroySpec: BindingSchema,
     protect: (spec) => spec.preventDestroy,
     check: ({ spec, destroySpec }) => {
       if (
@@ -184,7 +191,7 @@ export const podmanSecret = defineModel({
           }
         : { kind: "unknown" },
     destroy: ({ ctx, key, target, spec }) => {
-      const [, store] = targetSchema.parse(JSON.parse(target));
+      const [, store] = TargetSchema.parse(JSON.parse(target));
       return remove(ctx, key, spec.ssh, {
         store,
         secretId: spec.secretId,

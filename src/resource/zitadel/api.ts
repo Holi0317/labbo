@@ -17,8 +17,8 @@ export const ZitadelTargetSchema = z.strictObject({
   tokenScope: z.string().min(1).default(DEFAULT_TOKEN_SCOPE),
 });
 
-export type ZitadelTarget = z.input<typeof ZitadelTargetSchema>;
-export type ResolvedZitadelTarget = z.output<typeof ZitadelTargetSchema>;
+export type ZitadelTargetInput = z.input<typeof ZitadelTargetSchema>;
+export type ZitadelTargetOutput = z.output<typeof ZitadelTargetSchema>;
 export type Json = Record<string, unknown>;
 
 export interface ZitadelApiCall {
@@ -84,7 +84,7 @@ function parseMachineKey(raw: string): MachineKey {
   return { keyId: key.keyId, key: key.key, subject };
 }
 
-function baseUrl(target: ZitadelTarget): string {
+function baseUrl(target: ZitadelTargetInput): string {
   return target.apiUrl.replace(/\/+$/, "");
 }
 
@@ -141,7 +141,7 @@ function jsonBody(text: string): Json {
 }
 
 async function accessToken(
-  target: ZitadelTarget,
+  target: ZitadelTargetInput,
   key: MachineKey,
 ): Promise<string> {
   const response = await fetchWithTimeout(
@@ -177,7 +177,7 @@ async function accessToken(
  */
 export async function withZitadelApi<T>(
   ctx: ModelContext,
-  target: ZitadelTarget,
+  target: ZitadelTargetInput,
   consume: (api: ZitadelApi) => Promise<T>,
 ): Promise<T> {
   return await withSecret(ctx, target.secretRef, async (rawKey) => {

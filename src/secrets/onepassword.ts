@@ -81,21 +81,24 @@ function decode<Schema extends z.ZodType>(schema: Schema, text: string) {
   }
 }
 
-const itemList = z.array(
+/** Item IDs and titles returned by a vault listing. */
+const ItemListSchema = z.array(
   z.object({ id: z.string().min(1), title: z.string() }),
 );
-const itemFields = z.object({
+/** Item fields returned by the 1Password CLI. */
+const ItemFieldsSchema = z.object({
   fields: z.array(
     z.object({ label: z.string(), value: z.string().optional() }),
   ),
 });
 const metadataLabel = "lab-secret-metadata";
-const metadataSchema = z.record(z.string(), z.string());
+/** Metadata stored in the item's dedicated text field. */
+const MetadataSchema = z.record(z.string(), z.string());
 
 async function destinationItem(ref: string) {
   const title = itemTitle(ref);
   const [item, duplicate] = decode(
-    itemList,
+    ItemListSchema,
     await runOp(ref, "item list", [
       "item",
       "list",
@@ -117,7 +120,7 @@ async function inspect(ref: string) {
   const item = await destinationItem(ref);
   if (item === undefined) return null;
   const { fields } = decode(
-    itemFields,
+    ItemFieldsSchema,
     await runOp(ref, "item read", [
       "item",
       "get",
@@ -142,7 +145,7 @@ async function inspect(ref: string) {
     metadata:
       metadata === undefined
         ? {}
-        : decode(metadataSchema, metadata.value ?? ""),
+        : decode(MetadataSchema, metadata.value ?? ""),
     hasValue: passwords.length === 1 && Boolean(passwords[0]?.value),
   };
 }

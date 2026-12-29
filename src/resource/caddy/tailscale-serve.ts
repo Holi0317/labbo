@@ -25,13 +25,16 @@ const endpoints = [
   },
   { front: "80", protocol: "http", flag: "HTTP", backend: "127.0.0.1:18081" },
 ] as const;
-const ServeStatus = z.object({
+/** Service entries from `tailscale serve status --json`. */
+const ServeStatusSchema = z.object({
   Services: z.record(z.string(), z.unknown()).optional(),
 });
-const ServePrefs = z.object({
+/** Advertised service names from `tailscale debug prefs`. */
+const ServePrefsSchema = z.object({
   AdvertiseServices: z.array(z.string()).nullish(),
 });
-const ServeService = z.strictObject({
+/** Supported TCP and web handler fields for a managed Serve service. */
+const ServeServiceSchema = z.strictObject({
   TCP: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
   Web: z
     .record(
@@ -61,10 +64,10 @@ export async function inspectServe(exec: Exec) {
   const prefs = await exec({ run: { argv: ["tailscale", "debug", "prefs"] } });
   return {
     services: new Map(
-      Object.entries(parse(ServeStatus, status.stdout).Services ?? {}),
+      Object.entries(parse(ServeStatusSchema, status.stdout).Services ?? {}),
     ),
     advertised: new Set(
-      parse(ServePrefs, prefs.stdout).AdvertiseServices ?? [],
+      parse(ServePrefsSchema, prefs.stdout).AdvertiseServices ?? [],
     ),
   };
 }
@@ -80,7 +83,7 @@ function livePorts(
   host: string,
 ): Set<string> {
   if (!state.services.has(service)) return new Set();
-  const parsed = ServeService.safeParse(state.services.get(service));
+  const parsed = ServeServiceSchema.safeParse(state.services.get(service));
   const conflict = () =>
     new TerminalError(
       `Unexpected Tailscale Serve configuration for ${service}`,

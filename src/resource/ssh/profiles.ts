@@ -67,7 +67,7 @@ export const SshConfigSchema = z.strictObject({
   profiles: z.array(SshProfileEntrySchema).min(1),
 });
 
-export type SshConfig = z.infer<typeof SshConfigSchema>;
+export type SshConfigOutput = z.infer<typeof SshConfigSchema>;
 
 /** Configuration as written by a caller: the profile fields may be omitted. */
 export type SshConfigInput = z.input<typeof SshConfigSchema>;
@@ -130,7 +130,7 @@ export function createSshProfileRegistry(
 /** Read and validate the configuration file. */
 export function loadSshConfig(
   path: string = DEFAULT_SSH_CONFIG_PATH,
-): SshConfig {
+): SshConfigOutput {
   const raw = readFileSync(path, "utf8");
   const parsed = SshConfigSchema.safeParse(yaml.parse(raw));
   if (!parsed.success) {

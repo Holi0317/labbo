@@ -6,37 +6,46 @@ import {
 import * as z from "zod";
 
 const STATE_KEY = "resource/ownership";
-const Version = z.int().positive();
-const Owner = z.string().trim().min(1);
+/** Positive version of an existing resource claim. */
+const ClaimVersionSchema = z.int().positive();
+/** Workflow service name that owns a resource claim. */
+const OwnerNameSchema = z.string().trim().min(1);
 
 /** A short audit reason, not a channel for credentials or command output. */
 export const AuditReasonSchema = z.string().trim().min(1).max(500);
 
-export const ManagedApplyInput = z.strictObject({
-  owner: Owner,
-  expectedVersion: Version.nullable(),
+/** Owner, expected claim version and model input for a managed apply. */
+export const ManagedApplyInputSchema = z.strictObject({
+  owner: OwnerNameSchema,
+  expectedVersion: ClaimVersionSchema.nullable(),
   input: z.unknown(),
 });
 
-export const RetirementInput = z.strictObject({
-  owner: Owner,
+/** Claim identity required to retire a managed resource. */
+export const RetirementInputSchema = z.strictObject({
+  owner: OwnerNameSchema,
   target: z.string().min(1),
-  version: Version,
+  version: ClaimVersionSchema,
 });
 
-export const HandoffInput = RetirementInput.extend({
+/** Claim identity and audit reason for relinquishing management. */
+export const HandoffInputSchema = RetirementInputSchema.extend({
   reason: AuditReasonSchema,
 });
 
-export const TransferInput = RetirementInput.extend({ to: Owner });
-export type TransferRequest = z.output<typeof TransferInput>;
+/** Claim identity and destination owner for a transfer. */
+export const TransferInputSchema = RetirementInputSchema.extend({
+  to: OwnerNameSchema,
+});
+export type TransferRequest = z.output<typeof TransferInputSchema>;
 
-export const OverrideInput = RetirementInput.extend({
+/** Audited standalone apply against an existing claim. */
+export const OverrideInputSchema = RetirementInputSchema.extend({
   reason: AuditReasonSchema,
   input: z.unknown(),
 });
 
-type RetirementRequest = z.output<typeof RetirementInput>;
+type RetirementRequest = z.output<typeof RetirementInputSchema>;
 
 export type DestroyResult =
   | { outcome: "removed" }
@@ -222,7 +231,7 @@ export function createModelOwnership<
   async function start(
     ctx: ObjectContext,
     spec: Spec,
-    { owner, expectedVersion }: z.output<typeof ManagedApplyInput>,
+    { owner, expectedVersion }: z.output<typeof ManagedApplyInputSchema>,
   ) {
     const target = options.target(spec);
     const existing = await read(ctx);
@@ -308,7 +317,7 @@ export function createModelOwnership<
   async function override(
     ctx: ObjectContext,
     spec: Spec,
-    request: z.output<typeof OverrideInput>,
+    request: z.output<typeof OverrideInputSchema>,
   ) {
     const state = checkClaim(await read(ctx), request);
     checkTarget(state, options.target(spec));
@@ -479,7 +488,7 @@ export function createModelOwnership<
       retire(ctx, request, "forget") as Promise<ForgetReceipt>,
     handoff: (
       ctx: ObjectContext,
-      { reason, ...request }: z.output<typeof HandoffInput>,
+      { reason, ...request }: z.output<typeof HandoffInputSchema>,
     ) => retire(ctx, request, "handoff", reason) as Promise<HandoffReceipt>,
     status: async (ctx: ObjectSharedContext) => {
       const state = await read(ctx);

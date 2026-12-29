@@ -9,7 +9,7 @@ import {
   postgresCatalogQuery,
   PostgresCatalogSchema,
   type PostgresIdentity,
-  PostgresOid,
+  PostgresOidSchema,
   postgresTarget,
   PostgresTargetSpecSchema,
   readPostgresCatalog,
@@ -17,6 +17,7 @@ import {
   resolvePostgresTarget,
 } from "./_lib.ts";
 
+/** Database and owner role names compared exactly against catalog rows. */
 const NameSchema = z
   .string()
   .min(1)
@@ -26,6 +27,7 @@ const NameSchema = z
     "PostgreSQL names must contain only letters, digits, and underscores",
   );
 
+/** Desired PostgreSQL database, owner, and encoding. */
 export const PostgresDatabaseSpecSchema = z.strictObject({
   ...PostgresTargetSpecSchema.shape,
   database: NameSchema,
@@ -33,9 +35,11 @@ export const PostgresDatabaseSpecSchema = z.strictObject({
   encoding: z.string().min(1).default("UTF8"),
 });
 
-export type PostgresDatabaseSpec = z.input<typeof PostgresDatabaseSpecSchema>;
-type ResolvedPostgresDatabaseSpec = z.output<typeof PostgresDatabaseSpecSchema>;
-type PreparedPostgresDatabaseSpec = ResolvedPostgresDatabaseSpec &
+export type PostgresDatabaseSpecInput = z.input<
+  typeof PostgresDatabaseSpecSchema
+>;
+type PostgresDatabaseSpecOutput = z.output<typeof PostgresDatabaseSpecSchema>;
+type PreparedPostgresDatabaseSpec = PostgresDatabaseSpecOutput &
   ResolvedPostgresTarget;
 
 export interface PostgresDatabaseObserved {
@@ -60,22 +64,24 @@ export interface PostgresDatabaseApplyResult {
 
 export interface PostgresDatabaseResource {
   key: string;
-  spec: PostgresDatabaseSpec;
+  spec: PostgresDatabaseSpecInput;
 }
 
+/** Cluster identifier and the matching database row, if present. */
 const DatabaseCatalogSchema = PostgresCatalogSchema.extend({
   row: z
     .strictObject({
       database: z.string(),
       ownerRole: z.string(),
       encoding: z.string(),
-      oid: PostgresOid,
+      oid: PostgresOidSchema,
     })
     .nullable(),
 });
-type DatabaseInspection = z.output<typeof DatabaseCatalogSchema>;
-type DatabaseRow = NonNullable<DatabaseInspection["row"]>;
+type DatabaseCatalog = z.output<typeof DatabaseCatalogSchema>;
+type DatabaseRow = NonNullable<DatabaseCatalog["row"]>;
 
+/** Explicit permission to drop the database during managed cleanup. */
 const DestroyArgsSchema = z.strictObject({
   allowDestroy: z.boolean().default(false),
 });
@@ -91,7 +97,7 @@ function databaseQuery(database: string): string {
 async function inspectDatabase(
   ctx: Parameters<typeof execPsql>[0],
   spec: PreparedPostgresDatabaseSpec,
-): Promise<DatabaseInspection> {
+): Promise<DatabaseCatalog> {
   const result = await execPsql(
     ctx,
     spec,
@@ -105,8 +111,8 @@ async function inspectDatabase(
 }
 
 function observedDatabase(
-  spec: ResolvedPostgresDatabaseSpec,
-  { row, systemIdentifier }: DatabaseInspection,
+  spec: PostgresDatabaseSpecOutput,
+  { row, systemIdentifier }: DatabaseCatalog,
 ): PostgresDatabaseObserved {
   return {
     exists: row !== null,
@@ -121,7 +127,7 @@ function observedDatabase(
 }
 
 function databaseMatches(
-  spec: ResolvedPostgresDatabaseSpec,
+  spec: PostgresDatabaseSpecOutput,
   row: DatabaseRow | null,
 ): row is DatabaseRow {
   return (
@@ -155,7 +161,7 @@ async function assertOwnerRole(
   }
 }
 
-function createDatabaseSql(spec: ResolvedPostgresDatabaseSpec): string {
+function createDatabaseSql(spec: PostgresDatabaseSpecOutput): string {
   return `CREATE DATABASE ${pgIdent(spec.database)} WITH OWNER ${pgIdent(spec.ownerRole)} ENCODING ${pgLiteral(spec.encoding)} TEMPLATE template0;`;
 }
 

@@ -10,8 +10,9 @@ import {
   pgLiteral,
   postgresCatalogQuery,
   PostgresCatalogSchema,
-  PostgresIdentity,
-  PostgresOid,
+  type PostgresIdentity,
+  PostgresIdentitySchema,
+  PostgresOidSchema,
   postgresTarget,
   PostgresTargetSpecSchema,
   readPostgresCatalog,
@@ -20,6 +21,7 @@ import {
   scramSha256Verifier,
 } from "./_lib.ts";
 
+/** Role name compared exactly against the PostgreSQL catalog. */
 const RoleNameSchema = z
   .string()
   .min(1)
@@ -29,6 +31,7 @@ const RoleNameSchema = z
     "Role names must contain only letters, digits, and underscores",
   );
 
+/** Desired PostgreSQL role attributes and optional password reference. */
 export const PostgresRoleSpecSchema = z.strictObject({
   ...PostgresTargetSpecSchema.shape,
   roleName: RoleNameSchema,
@@ -44,10 +47,9 @@ export const PostgresRoleSpecSchema = z.strictObject({
   secretRef: SecretRefSchema.optional(),
 });
 
-export type PostgresRoleSpec = z.input<typeof PostgresRoleSpecSchema>;
-type ResolvedPostgresRoleSpec = z.output<typeof PostgresRoleSpecSchema>;
-type PreparedPostgresRoleSpec = ResolvedPostgresRoleSpec &
-  ResolvedPostgresTarget;
+export type PostgresRoleSpecInput = z.input<typeof PostgresRoleSpecSchema>;
+type PostgresRoleSpecOutput = z.output<typeof PostgresRoleSpecSchema>;
+type PreparedPostgresRoleSpec = PostgresRoleSpecOutput & ResolvedPostgresTarget;
 
 export interface PostgresRoleObserved {
   exists: boolean;
@@ -76,13 +78,14 @@ export interface PostgresRoleApplyResult {
 
 export interface PostgresRoleResource {
   key: string;
-  spec: PostgresRoleSpec;
+  spec: PostgresRoleSpecInput;
 }
 
+/** Cluster identifier and the matching role row, if present. */
 const RoleCatalogSchema = PostgresCatalogSchema.extend({
   row: z
     .strictObject({
-      oid: PostgresOid,
+      oid: PostgresOidSchema,
       roleName: z.string(),
       login: z.boolean(),
       superuser: z.boolean(),
@@ -95,16 +98,18 @@ const RoleCatalogSchema = PostgresCatalogSchema.extend({
     })
     .nullable(),
 });
-type RoleInspection = z.output<typeof RoleCatalogSchema>;
-type RoleRow = NonNullable<RoleInspection["row"]>;
+type RoleCatalog = z.output<typeof RoleCatalogSchema>;
+type RoleRow = NonNullable<RoleCatalog["row"]>;
 
-const RoleDestroySpec = z.strictObject({
+/** Location and identity of the role eligible for managed cleanup. */
+const RoleDestroySpecSchema = z.strictObject({
   ssh: SshProfileNameSchema,
   containerName: z.string().min(1),
   roleName: RoleNameSchema,
-  identity: PostgresIdentity,
+  identity: PostgresIdentitySchema,
 });
 
+/** Explicit permission to drop the role during managed cleanup. */
 const DestroyArgsSchema = z.strictObject({
   allowDestroy: z.boolean().default(false),
 });
@@ -122,7 +127,7 @@ function roleQuery(roleName: string): string {
 async function inspectRole(
   ctx: Parameters<typeof execPsql>[0],
   spec: PreparedPostgresRoleSpec,
-): Promise<RoleInspection> {
+): Promise<RoleCatalog> {
   const result = await execPsql(
     ctx,
     spec,
@@ -136,8 +141,8 @@ async function inspectRole(
 }
 
 function observedRole(
-  spec: ResolvedPostgresRoleSpec,
-  inspection: RoleInspection,
+  spec: PostgresRoleSpecOutput,
+  inspection: RoleCatalog,
 ): PostgresRoleObserved {
   const { row } = inspection;
   const identity = roleIdentity(inspection);
@@ -163,7 +168,7 @@ function observedRole(
 function roleIdentity({
   row,
   systemIdentifier,
-}: RoleInspection): PostgresIdentity | undefined {
+}: RoleCatalog): PostgresIdentity | undefined {
   if (row && systemIdentifier) return { systemIdentifier, oid: row.oid };
 }
 
@@ -180,7 +185,7 @@ function sameIdentity(
 }
 
 function roleMatches(
-  spec: ResolvedPostgresRoleSpec,
+  spec: PostgresRoleSpecOutput,
   row: RoleRow | null,
 ): boolean {
   if (row === null || row.login !== spec.login) return false;
@@ -199,7 +204,7 @@ function roleMatches(
 }
 
 function roleAttributeClauses(
-  spec: ResolvedPostgresRoleSpec,
+  spec: PostgresRoleSpecOutput,
   creating: boolean,
 ): string[] {
   const clauses = [spec.login ? "LOGIN" : "NOLOGIN"];
@@ -227,7 +232,7 @@ function roleAttributeClauses(
 /** The callback returns SQL containing only the server-stored verifier. */
 async function roleSql(
   ctx: Parameters<typeof execPsql>[0],
-  spec: ResolvedPostgresRoleSpec,
+  spec: PostgresRoleSpecOutput,
   creating: boolean,
 ): Promise<string> {
   const build = (verifier?: string) => {
@@ -307,7 +312,7 @@ export const postgresRole = defineModel({
   },
   ownership: {
     target: (spec) => postgresTarget(spec, spec.roleName),
-    destroySpec: RoleDestroySpec,
+    destroySpec: RoleDestroySpecSchema,
     protect: ({ roleName }) => roleName === "postgres",
     check: async ({ ctx, spec, destroySpec }) => {
       const identity = roleIdentity(await inspectRole(ctx, spec));

@@ -77,7 +77,8 @@ export async function inspectConfig(
   return { path, identity, digest };
 }
 
-const CaddyUnitProperties = z.object({
+/** Load and activity fields reported by systemd for the Caddy unit. */
+const CaddyUnitPropertiesSchema = z.object({
   LoadState: z.enum(["loaded", "not-found"]),
   ActiveState: z.enum(["active", "inactive", "failed"]),
 });
@@ -98,7 +99,7 @@ export async function caddyRunning(
     },
     okExitCodes: [0, 1],
   });
-  const status = parseSystemctlShow(result.stdout, CaddyUnitProperties);
+  const status = parseSystemctlShow(result.stdout, CaddyUnitPropertiesSchema);
   if (status.success) {
     const { LoadState: load, ActiveState: active } = status.data;
     if (active !== "active") return false;

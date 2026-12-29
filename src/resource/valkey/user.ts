@@ -13,13 +13,7 @@ import {
   valkeyUserIdentity,
 } from "./_lib.ts";
 
-/**
- * Manage one ACL user on the shared Valkey instance.
- *
- * Password comparison happens at the target; only match information crosses
- * the journal. Drift is converged with ACL SETUSER and persisted with ACL SAVE.
- */
-
+/** ACL username accepted by both Valkey and the management command. */
 const UserNameSchema = z
   .string()
   .min(1)
@@ -29,6 +23,7 @@ const UserNameSchema = z
     "Usernames must contain only letters, digits, underscores, dots, and dashes",
   );
 
+/** Single-token ACL rule before applying the rule-kind prefix check. */
 const RuleSchema = z
   .string()
   .min(1)
@@ -36,6 +31,7 @@ const RuleSchema = z
   .regex(/^\S+$/, "ACL rules must not contain whitespace")
   .refine((rule) => !rule.includes("\0"), "ACL rules must not contain NUL");
 
+/** Desired ACL user, permissions, and credential references. */
 export const ValkeyUserSpecSchema = z.strictObject({
   ...ValkeyTargetSpecSchema.shape,
   userName: UserNameSchema,
@@ -72,7 +68,7 @@ export const ValkeyUserSpecSchema = z.strictObject({
   adminSecretRef: SecretRefSchema,
 });
 
-export type ValkeyUserSpec = z.input<typeof ValkeyUserSpecSchema>;
+export type ValkeyUserSpecInput = z.input<typeof ValkeyUserSpecSchema>;
 type ResolvedValkeyUserSpec = z.output<typeof ValkeyUserSpecSchema> &
   ResolvedValkeyTarget;
 
@@ -99,9 +95,10 @@ export interface ValkeyUserApplyResult {
 
 export interface ValkeyUserResource {
   key: string;
-  spec: ValkeyUserSpec;
+  spec: ValkeyUserSpecInput;
 }
 
+/** Explicit permission to remove the ACL user during managed cleanup. */
 const DestroyArgsSchema = z.strictObject({
   allowDestroy: z.boolean().default(false),
 });
@@ -130,6 +127,12 @@ function observedFrom(
   };
 }
 
+/**
+ * Manage one ACL user on the shared Valkey instance.
+ *
+ * Password comparison happens at the target; only match information crosses
+ * the journal. Drift is converged with ACL SETUSER and persisted with ACL SAVE.
+ */
 export const valkeyUser = defineModel({
   name: "ValkeyUser",
   spec: ValkeyUserSpecSchema,

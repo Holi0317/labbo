@@ -19,7 +19,7 @@ import {
 } from "./deployment.ts";
 import {
   ConfigGlobalArgumentsSchema,
-  Identifier,
+  IdentifierSchema,
   InventorySchema,
   SiteSchema,
 } from "./schema.ts";
@@ -37,23 +37,33 @@ import {
 export const INGRESS_KEY = "ingress";
 const CURRENT = "ingress/current";
 const PENDING = "ingress/pending";
+/** Shared ingress configuration, optionally deployed through an SSH profile. */
 const CaddyConfigSpecSchema = ConfigGlobalArgumentsSchema.omit({
   inventory: true,
   remote: true,
   timeoutSeconds: true,
 }).extend({ ssh: SshProfileNameSchema.optional() });
-export type CaddyConfigSpec = z.input<typeof CaddyConfigSpecSchema>;
+export type CaddyConfigSpecInput = z.input<typeof CaddyConfigSpecSchema>;
 
-const MigrationArgs = z.strictObject({ migrate: InventorySchema.optional() });
-const BaseInput = MigrationArgs.extend({ spec: CaddyConfigSpecSchema });
-const Incarnation = z.uuid();
-const SiteInput = z.strictObject({
-  site: SiteSchema,
-  incarnation: Incarnation,
+/** Optional legacy inventory used to seed the shared ingress. */
+const MigrationArgsSchema = z.strictObject({
+  migrate: InventorySchema.optional(),
 });
-const RemovalInput = z.strictObject({
-  name: Identifier,
-  incarnation: Incarnation,
+/** Input for applying the shared ingress configuration and any legacy seed. */
+const BaseInputSchema = MigrationArgsSchema.extend({
+  spec: CaddyConfigSpecSchema,
+});
+/** UUID identifying a resource incarnation. */
+const IncarnationSchema = z.uuid();
+/** Site definition paired with the incarnation claiming it. */
+const SiteInputSchema = z.strictObject({
+  site: SiteSchema,
+  incarnation: IncarnationSchema,
+});
+/** Site name and incarnation required to remove a claimed entry. */
+const RemovalInputSchema = z.strictObject({
+  name: IdentifierSchema,
+  incarnation: IncarnationSchema,
 });
 type Site = z.output<typeof SiteSchema>;
 interface Entry {
@@ -324,10 +334,10 @@ export const caddyIngress = restate.object({
   handlers: {
     apply: async (
       ctx: restate.ObjectContext,
-      input: z.input<typeof BaseInput>,
+      input: z.input<typeof BaseInputSchema>,
     ) => {
       singleton(ctx);
-      const { spec, migrate } = valid(BaseInput, input);
+      const { spec, migrate } = valid(BaseInputSchema, input);
       const base = await resolveBase(ctx, spec);
       await recover(ctx);
       const current = await ctx.get<Committed>(CURRENT);
@@ -414,10 +424,10 @@ export const caddyIngress = restate.object({
     ),
     observeSite: async (
       ctx: restate.ObjectContext,
-      input: z.input<typeof SiteInput>,
+      input: z.input<typeof SiteInputSchema>,
     ) => {
       singleton(ctx);
-      const { site, incarnation } = valid(SiteInput, input);
+      const { site, incarnation } = valid(SiteInputSchema, input);
       const current = await ctx.get<Committed>(CURRENT);
       if (!current?.ready || (await ctx.get<Pending>(PENDING))) return false;
       if (
@@ -437,9 +447,9 @@ export const caddyIngress = restate.object({
     },
     upsertSite: async (
       ctx: restate.ObjectContext,
-      input: z.input<typeof SiteInput>,
+      input: z.input<typeof SiteInputSchema>,
     ) => {
-      const { site, incarnation } = valid(SiteInput, input);
+      const { site, incarnation } = valid(SiteInputSchema, input);
       const current = await ready(ctx);
       const prior = current.entries.find(
         (entry) => entry.site.name === site.name,
@@ -479,9 +489,9 @@ export const caddyIngress = restate.object({
     },
     removeSite: async (
       ctx: restate.ObjectContext,
-      input: z.input<typeof RemovalInput>,
+      input: z.input<typeof RemovalInputSchema>,
     ): Promise<DestroyResult> => {
-      const { name, incarnation } = valid(RemovalInput, input);
+      const { name, incarnation } = valid(RemovalInputSchema, input);
       singleton(ctx);
       const current = await ctx.get<Committed>(CURRENT);
       if (!current?.ready || (await ctx.get<Pending>(PENDING)))
@@ -530,7 +540,7 @@ export const caddyConfig = defineModel({
   snapshotError: () =>
     "Caddy base reconciliation failed; inspect the aggregate invocation",
   apply: {
-    args: MigrationArgs,
+    args: MigrationArgsSchema,
     handler: async ({
       ctx,
       key,
@@ -564,7 +574,7 @@ export const caddyConfig = defineModel({
   ownership: {
     target: ({ fingerprint }) => fingerprint,
     protect: () => true,
-    destroySpec: z.strictObject({ incarnation: Incarnation }),
+    destroySpec: z.strictObject({ incarnation: IncarnationSchema }),
     check: async ({ ctx, destroySpec }) => {
       const current = await ctx
         .objectClient(caddyIngress, INGRESS_KEY)

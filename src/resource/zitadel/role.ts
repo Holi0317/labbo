@@ -16,7 +16,7 @@ import { ZitadelDestroyArgsSchema } from "./project.ts";
 import {
   creationDate,
   managedProjectId,
-  providerId,
+  ProviderIdSchema,
   requireIncarnation,
   requireOrg,
   resolveZitadelScope,
@@ -26,6 +26,7 @@ import {
   zitadelTarget,
 } from "./managed.ts";
 
+/** Desired role identified by its key within a Zitadel project. */
 export const ZitadelRoleSpecSchema = ZitadelTargetSchema.extend({
   /** Exact project name or numeric project ID. */
   project: z.string().min(1),
@@ -35,7 +36,7 @@ export const ZitadelRoleSpecSchema = ZitadelTargetSchema.extend({
   group: z.string().optional(),
 });
 
-export type ZitadelRoleSpec = z.input<typeof ZitadelRoleSpecSchema>;
+export type ZitadelRoleSpecInput = z.input<typeof ZitadelRoleSpecSchema>;
 
 export interface ZitadelRoleRefreshResult {
   converged: boolean;
@@ -58,11 +59,11 @@ export interface ZitadelRoleApplyResult {
 
 export interface ZitadelRoleResource {
   key: string;
-  spec: ZitadelRoleSpec;
+  spec: ZitadelRoleSpecInput;
 }
 
 function observedRole(
-  spec: ZitadelRoleSpec,
+  spec: ZitadelRoleSpecInput,
   projectId: string | null,
   role: Json | null,
 ) {
@@ -78,9 +79,10 @@ function observedRole(
   };
 }
 
-const roleBinding = z.strictObject({
-  orgId: providerId,
-  projectId: providerId,
+/** Provider identities and creation time used to verify a managed role. */
+const RoleBindingSchema = z.strictObject({
+  orgId: ProviderIdSchema,
+  projectId: ProviderIdSchema,
   roleKey: z.string().min(1),
   creationDate: zu.utcDateTime(),
 });
@@ -142,7 +144,7 @@ export const zitadelRole = defineModel({
           if (management !== undefined && existing !== null)
             requireOrg(existing, spec.orgId, "role");
           if (managedBinding !== undefined) {
-            const bound = roleBinding.parse(managedBinding);
+            const bound = RoleBindingSchema.parse(managedBinding);
             requireIncarnation(
               bound.projectId === projectId &&
                 existing !== null &&
@@ -214,7 +216,7 @@ export const zitadelRole = defineModel({
 
   ownership: {
     target: (spec) => zitadelTarget(spec, spec.project, spec.key),
-    destroySpec: roleBinding,
+    destroySpec: RoleBindingSchema,
     check: async ({ ctx, spec, destroySpec }) =>
       await withZitadelApi(ctx, spec, async (api) => {
         const role = await findRoleByKey(
@@ -230,7 +232,7 @@ export const zitadelRole = defineModel({
       }),
     bind: ({ spec, applied, refreshed, previous }) =>
       verifiedBinding(
-        roleBinding,
+        RoleBindingSchema,
         applied,
         previous,
         (proof) =>

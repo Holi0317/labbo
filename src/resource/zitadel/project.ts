@@ -11,7 +11,7 @@ import {
   type Json,
 } from "./api.ts";
 import {
-  providerId,
+  ProviderIdSchema,
   requireId,
   requireIncarnation,
   requireOrg,
@@ -22,6 +22,7 @@ import {
   zitadelTarget,
 } from "./managed.ts";
 
+/** Desired Zitadel project and its role and project enforcement settings. */
 export const ZitadelProjectSpecSchema = ZitadelTargetSchema.extend({
   /** Exact project name; the numeric Zitadel ID is observed, not desired. */
   name: z.string().min(1),
@@ -30,7 +31,7 @@ export const ZitadelProjectSpecSchema = ZitadelTargetSchema.extend({
   hasProjectCheck: z.boolean().optional(),
 });
 
-export type ZitadelProjectSpec = z.input<typeof ZitadelProjectSpecSchema>;
+export type ZitadelProjectSpecInput = z.input<typeof ZitadelProjectSpecSchema>;
 
 export interface ZitadelProjectRefreshResult {
   converged: boolean;
@@ -52,14 +53,15 @@ export interface ZitadelProjectApplyResult {
 
 export interface ZitadelProjectResource {
   key: string;
-  spec: ZitadelProjectSpec;
+  spec: ZitadelProjectSpecInput;
 }
 
+/** Explicit permission to remove a Zitadel resource during managed cleanup. */
 export const ZitadelDestroyArgsSchema = z.strictObject({
   allowDestroy: z.boolean().default(false),
 });
 
-function observedProject(spec: ZitadelProjectSpec, project: Json | null) {
+function observedProject(spec: ZitadelProjectSpecInput, project: Json | null) {
   return {
     exists: project !== null,
     id: typeof project?.id === "string" ? project.id : null,
@@ -73,9 +75,10 @@ function observedProject(spec: ZitadelProjectSpec, project: Json | null) {
   };
 }
 
-const projectBinding = z.strictObject({
-  orgId: providerId,
-  projectId: providerId,
+/** Provider identities that must match before removing a managed project. */
+const ProjectBindingSchema = z.strictObject({
+  orgId: ProviderIdSchema,
+  projectId: ProviderIdSchema,
 });
 
 export const zitadelProject = defineModel({
@@ -125,7 +128,7 @@ export const zitadelProject = defineModel({
             management !== undefined,
           );
           if (managedBinding !== undefined) {
-            const bound = projectBinding.parse(managedBinding);
+            const bound = ProjectBindingSchema.parse(managedBinding);
             requireIncarnation(found?.id === bound.projectId, "project");
           }
           if (management !== undefined && found !== null)
@@ -206,7 +209,7 @@ export const zitadelProject = defineModel({
 
   ownership: {
     target: (spec) => zitadelTarget(spec, spec.name),
-    destroySpec: projectBinding,
+    destroySpec: ProjectBindingSchema,
     check: async ({ ctx, spec, destroySpec }) =>
       await withZitadelApi(ctx, spec, async (api) => {
         const project = await findProjectByName(api, spec.name, true);
@@ -214,7 +217,7 @@ export const zitadelProject = defineModel({
       }),
     bind: ({ spec, applied, refreshed, previous }) =>
       verifiedBinding(
-        projectBinding,
+        ProjectBindingSchema,
         applied,
         previous,
         (proof) =>

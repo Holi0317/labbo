@@ -14,6 +14,7 @@ import {
 } from "../ssh/service.ts";
 import { configuredSshProfile } from "../ssh/target.ts";
 
+/** Shared settings for running PostgreSQL commands in a remote container. */
 export const PostgresTargetSpecSchema = z.strictObject({
   /** Name of the SSH connection profile. */
   ssh: SshProfileNameSchema.optional(),
@@ -23,7 +24,7 @@ export const PostgresTargetSpecSchema = z.strictObject({
   containerName: z.string().min(1).default("postgres"),
 });
 
-export type PostgresTargetSpec = z.input<typeof PostgresTargetSpecSchema>;
+export type PostgresTargetSpecInput = z.input<typeof PostgresTargetSpecSchema>;
 
 export interface ResolvedPostgresTarget {
   ssh: string;
@@ -63,16 +64,22 @@ export function postgresTarget(
   ]);
 }
 
-const SystemIdentifier = z.string().regex(/^-?[1-9]\d{0,18}$/);
-export const PostgresOid = z.string().regex(/^[1-9]\d{0,9}$/);
-export const PostgresIdentity = z.strictObject({
-  systemIdentifier: SystemIdentifier,
-  oid: PostgresOid,
-});
-export type PostgresIdentity = z.output<typeof PostgresIdentity>;
+/** Cluster identifier as signed decimal text, without JavaScript number rounding. */
+const SystemIdentifierSchema = z.string().regex(/^-?[1-9]\d{0,18}$/);
 
+/** PostgreSQL catalog object identifier as nonzero decimal text. */
+export const PostgresOidSchema = z.string().regex(/^[1-9]\d{0,9}$/);
+
+/** Cluster and catalog identifiers used together to recognize an owned object. */
+export const PostgresIdentitySchema = z.strictObject({
+  systemIdentifier: SystemIdentifierSchema,
+  oid: PostgresOidSchema,
+});
+export type PostgresIdentity = z.output<typeof PostgresIdentitySchema>;
+
+/** Cluster identity from a catalog query, or null when it cannot be observed. */
 export const PostgresCatalogSchema = z.strictObject({
-  systemIdentifier: SystemIdentifier.nullable(),
+  systemIdentifier: SystemIdentifierSchema.nullable(),
 });
 
 /** Observe the cluster and the selected catalog row in the same SQL statement. */
@@ -193,7 +200,7 @@ export function parsePgBoolean(value: string): boolean {
 /** Run psql with SQL piped through the SSH model's stdin transport. */
 export async function execPsql(
   ctx: ExclusiveHandlerContext,
-  spec: PostgresTargetSpec & ResolvedPostgresTarget,
+  spec: PostgresTargetSpecInput & ResolvedPostgresTarget,
   database: string,
   sql: string,
   options: { tuplesOnly?: boolean } = {},

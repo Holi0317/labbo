@@ -13,6 +13,7 @@ import { configuredSshProfile } from "../ssh/target.ts";
  * converged apply installs nothing and runs no apt command at all.
  */
 
+/** A Debian package name accepted by this model. */
 const PackageNameSchema = z
   .string()
   .min(1)
@@ -22,6 +23,7 @@ const PackageNameSchema = z
     "Package names contain only letters, digits, dots, plus, hyphens, and underscores",
   );
 
+/** Desired packages on an SSH target. */
 export const AptPackagesSpecSchema = z.strictObject({
   /** Name of the SSH connection profile. */
   ssh: SshProfileNameSchema.optional(),

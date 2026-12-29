@@ -18,7 +18,7 @@ import {
 import { ZitadelDestroyArgsSchema } from "./project.ts";
 import {
   managedProjectId,
-  providerId,
+  ProviderIdSchema,
   requireId,
   requireIncarnation,
   requireOrg,
@@ -29,6 +29,7 @@ import {
   zitadelTarget,
 } from "./managed.ts";
 
+/** Desired OIDC client settings and optional destination for a new credential. */
 export const ZitadelOidcAppSpecSchema = ZitadelTargetSchema.extend({
   /** Exact project name or numeric project ID. */
   project: z.string().min(1),
@@ -68,8 +69,8 @@ export const ZitadelOidcAppSpecSchema = ZitadelTargetSchema.extend({
   },
 );
 
-export type ZitadelOidcAppSpec = z.input<typeof ZitadelOidcAppSpecSchema>;
-type ResolvedOidcAppSpec = z.output<typeof ZitadelOidcAppSpecSchema>;
+export type ZitadelOidcAppSpecInput = z.input<typeof ZitadelOidcAppSpecSchema>;
+type ZitadelOidcAppSpecOutput = z.output<typeof ZitadelOidcAppSpecSchema>;
 
 export interface ZitadelOidcAppRefreshResult {
   converged: boolean;
@@ -105,28 +106,31 @@ export interface ZitadelOidcAppApplyResult {
 
 export interface ZitadelOidcAppResource {
   key: string;
-  spec: ZitadelOidcAppSpec;
+  spec: ZitadelOidcAppSpecInput;
 }
 
-const APP_TYPE: Record<ResolvedOidcAppSpec["appType"], string> = {
+const APP_TYPE: Record<ZitadelOidcAppSpecOutput["appType"], string> = {
   web: "OIDC_APP_TYPE_WEB",
   spa: "OIDC_APP_TYPE_USER_AGENT",
   native: "OIDC_APP_TYPE_NATIVE",
 };
-const AUTH_METHOD: Record<ResolvedOidcAppSpec["authMethod"], string> = {
+const AUTH_METHOD: Record<ZitadelOidcAppSpecOutput["authMethod"], string> = {
   basic: "OIDC_AUTH_METHOD_TYPE_BASIC",
   post: "OIDC_AUTH_METHOD_TYPE_POST",
   none: "OIDC_AUTH_METHOD_TYPE_NONE",
   jwt: "OIDC_AUTH_METHOD_TYPE_PRIVATE_KEY_JWT",
 };
-const GRANT_TYPE: Record<ResolvedOidcAppSpec["grantTypes"][number], string> = {
+const GRANT_TYPE: Record<
+  ZitadelOidcAppSpecOutput["grantTypes"][number],
+  string
+> = {
   authorization_code: "OIDC_GRANT_TYPE_AUTHORIZATION_CODE",
   implicit: "OIDC_GRANT_TYPE_IMPLICIT",
   refresh_token: "OIDC_GRANT_TYPE_REFRESH_TOKEN",
   device_code: "OIDC_GRANT_TYPE_DEVICE_CODE",
 };
 const RESPONSE_TYPE: Record<
-  ResolvedOidcAppSpec["responseTypes"][number],
+  ZitadelOidcAppSpecOutput["responseTypes"][number],
   string
 > = {
   code: "OIDC_RESPONSE_TYPE_CODE",
@@ -134,7 +138,7 @@ const RESPONSE_TYPE: Record<
   id_token_token: "OIDC_RESPONSE_TYPE_ID_TOKEN_TOKEN",
 };
 const ACCESS_TOKEN_TYPE: Record<
-  ResolvedOidcAppSpec["accessTokenType"],
+  ZitadelOidcAppSpecOutput["accessTokenType"],
   string
 > = {
   bearer: "OIDC_TOKEN_TYPE_BEARER",
@@ -167,7 +171,9 @@ export interface OidcWireConfig {
 }
 
 /** Map the friendly desired configuration to Zitadel's protobuf enums. */
-export function desiredOidcWire(spec: ResolvedOidcAppSpec): OidcWireConfig {
+export function desiredOidcWire(
+  spec: ZitadelOidcAppSpecOutput,
+): OidcWireConfig {
   return {
     redirectUris: spec.redirectUris,
     postLogoutRedirectUris: spec.postLogoutUris,
@@ -287,10 +293,11 @@ function oidcConfig(app: Json): Json {
     : {};
 }
 
-const oidcAppBinding = z.strictObject({
-  orgId: providerId,
-  projectId: providerId,
-  appId: providerId,
+/** Provider identities that must match before removing a managed OIDC app. */
+const OidcAppBindingSchema = z.strictObject({
+  orgId: ProviderIdSchema,
+  projectId: ProviderIdSchema,
+  appId: ProviderIdSchema,
 });
 
 function verifyOidcApp(
@@ -407,7 +414,7 @@ export const zitadelOidcApp = defineModel({
             management !== undefined,
           );
           if (managedBinding !== undefined) {
-            const bound = oidcAppBinding.parse(managedBinding);
+            const bound = OidcAppBindingSchema.parse(managedBinding);
             requireIncarnation(
               bound.projectId === projectId && bound.appId === existing?.id,
               "OIDC app",
@@ -528,7 +535,7 @@ export const zitadelOidcApp = defineModel({
 
   ownership: {
     target: (spec) => zitadelTarget(spec, spec.project, spec.name),
-    destroySpec: oidcAppBinding,
+    destroySpec: OidcAppBindingSchema,
     check: async ({ ctx, spec, destroySpec }) =>
       await withZitadelApi(ctx, spec, async (api) => {
         const app = await findAppByName(
@@ -541,7 +548,7 @@ export const zitadelOidcApp = defineModel({
       }),
     bind: ({ spec, applied, refreshed, previous }) =>
       verifiedBinding(
-        oidcAppBinding,
+        OidcAppBindingSchema,
         applied,
         previous,
         (proof) =>

@@ -12,10 +12,13 @@ import {
   withZitadelApi,
   type Json,
   type ZitadelApi,
-  type ZitadelTarget,
+  type ZitadelTargetInput,
 } from "./api.ts";
 
-export const providerId = z.string().min(1);
+/** Nonempty provider-issued identifier used to verify managed objects. */
+export const ProviderIdSchema = z.string().min(1);
+
+/** Provider creation timestamp used as evidence of an object's incarnation. */
 const CreationDateSchema = zu.utcDateTime();
 
 function apiEndpoint(value: string): URL {
@@ -35,7 +38,7 @@ function apiEndpoint(value: string): URL {
   return url;
 }
 
-export async function resolveZitadelScope<Spec extends ZitadelTarget>(
+export async function resolveZitadelScope<Spec extends ZitadelTargetInput>(
   ctx: ModelContext,
   spec: Spec,
 ): Promise<Spec & { orgId: string }> {
@@ -52,7 +55,7 @@ export async function resolveZitadelScope<Spec extends ZitadelTarget>(
 }
 
 export function zitadelTarget(
-  spec: ZitadelTarget & { orgId: string },
+  spec: ZitadelTargetInput & { orgId: string },
   ...selector: string[]
 ): string {
   const url = apiEndpoint(spec.apiUrl);
@@ -80,7 +83,7 @@ export function requireOrg(value: Json, orgId: string, kind: string): void {
 }
 
 export function requireId(value: unknown, kind: string): string {
-  const parsed = providerId.safeParse(value);
+  const parsed = ProviderIdSchema.safeParse(value);
   if (!parsed.success)
     throw new TerminalError(`Zitadel ${kind} has no exact provider ID`);
   return parsed.data;
@@ -157,7 +160,7 @@ const created = Symbol("zitadel creation evidence");
 
 export async function withZitadelApply<Result extends object>(
   ctx: ModelContext,
-  spec: ZitadelTarget & { orgId: string },
+  spec: ZitadelTargetInput & { orgId: string },
   managed: boolean,
   consume: (api: ZitadelApi) => Promise<Result & { creation?: unknown }>,
 ): Promise<Result> {
