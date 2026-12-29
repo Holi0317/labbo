@@ -1,5 +1,6 @@
 import { TerminalError, type ObjectContext } from "@restatedev/restate-sdk";
 import * as z from "zod";
+import * as zu from "../../zod-utils/index.ts";
 import { systemdUnit, type UnitApplyResult } from "../systemd/unit.ts";
 import type { BoundBase, Exec } from "./deployment.ts";
 import type { Inventory } from "./schema.ts";
@@ -45,7 +46,7 @@ const ServeService = z.strictObject({
 
 function parse<T extends z.ZodType>(schema: T, raw: string): z.output<T> {
   try {
-    return schema.parse(JSON.parse(raw));
+    return zu.jsonString(schema).decode(raw);
   } catch {
     throw new TerminalError(
       "Could not verify local Tailscale Serve configuration",

@@ -1,6 +1,7 @@
 import { TerminalError } from "@restatedev/restate-sdk";
 import * as z from "zod";
 import { defineModel, modelErrorMessage } from "../../runtime/model.ts";
+import * as zu from "../../zod-utils/index.ts";
 import {
   ZitadelTargetSchema,
   findProjectByName,
@@ -81,7 +82,7 @@ const roleBinding = z.strictObject({
   orgId: providerId,
   projectId: providerId,
   roleKey: z.string().min(1),
-  creationDate: z.iso.datetime(),
+  creationDate: zu.utcDateTime(),
 });
 
 export const zitadelRole = defineModel({

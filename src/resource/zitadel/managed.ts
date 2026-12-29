@@ -2,6 +2,7 @@ import { TerminalError } from "@restatedev/restate-sdk";
 import * as z from "zod";
 import { sha256 } from "../../common/checksum.ts";
 import type { ModelContext } from "../../runtime/model.ts";
+import * as zu from "../../zod-utils/index.ts";
 import {
   findProjectByName,
   getProject,
@@ -15,6 +16,7 @@ import {
 } from "./api.ts";
 
 export const providerId = z.string().min(1);
+const CreationDateSchema = zu.utcDateTime();
 
 function apiEndpoint(value: string): URL {
   const url = URL.parse(value);
@@ -145,7 +147,7 @@ export async function managedUserId(
 }
 
 export function creationDate(value: Json): string | undefined {
-  const parsed = z.iso.datetime().safeParse(details(value)?.creationDate);
+  const parsed = CreationDateSchema.safeParse(details(value)?.creationDate);
   return parsed.success ? parsed.data : undefined;
 }
 

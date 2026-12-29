@@ -11,6 +11,7 @@ import {
 import type { DestroyResult } from "../../runtime/ownership.ts";
 import { SecretRefSchema, secretStore } from "../../secrets/store.ts";
 import { resolveSecretTemplate } from "../../template/render.ts";
+import * as zu from "../../zod-utils/index.ts";
 import {
   parseUnblockedResult,
   RemoteBlockedResultSchema,
@@ -42,7 +43,7 @@ const probeResult = z.strictObject({
   file: z
     .strictObject({
       identity: FileIdentitySchema,
-      digest: z.string().regex(/^[a-f0-9]{64}$/),
+      digest: zu.sha256Hex(),
       metadata,
     })
     .nullable(),

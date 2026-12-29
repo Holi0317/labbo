@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import * as z from "zod";
+import * as zu from "../zod-utils/index.ts";
 import type { SecretMetadata, SecretStore } from "./store.ts";
 
 const VAULT = "homelab";
@@ -74,7 +75,7 @@ function runOp(
 
 function decode<Schema extends z.ZodType>(schema: Schema, text: string) {
   try {
-    return schema.parse(JSON.parse(text));
+    return zu.jsonString(schema).decode(text);
   } catch {
     throw new Error("1Password returned an invalid item response");
   }

@@ -5,6 +5,7 @@ import {
   type ExclusiveHandlerContext,
   type ModelContext,
 } from "../../runtime/model.ts";
+import * as zu from "../../zod-utils/index.ts";
 import {
   sshTarget,
   type SshExecResult,
@@ -89,7 +90,7 @@ export function readPostgresCatalog<T extends z.ZodType>(
   stdout: string,
 ): z.output<T> {
   try {
-    return schema.parse(JSON.parse(stdout));
+    return zu.jsonString(schema).decode(stdout);
   } catch {
     throw new Error(
       "Cannot verify PostgreSQL catalog response; check the server and psql output",

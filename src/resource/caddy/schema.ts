@@ -1,4 +1,5 @@
 import * as z from "zod";
+import * as zu from "../../zod-utils/index.ts";
 
 export const Identifier = z
   .string()
@@ -76,7 +77,7 @@ export const MiddlewareSchema = z
 export const UpstreamSchema = z
   .strictObject({
     name: Identifier,
-    port: z.number().int().min(1).max(65535),
+    port: zu.port(),
     protocol: z.enum(["http", "h2c"]).default("http"),
     tls: z
       .strictObject({
@@ -289,20 +290,20 @@ export type PublicSite = z.infer<typeof PublicSiteSchema>;
 export type TailnetSite = z.infer<typeof TailnetSiteSchema>;
 
 export const RenderedConfigSchema = z.strictObject({
-  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  digest: zu.sha256Hex(),
   json: z.string().min(1),
   siteNames: z.array(Identifier),
 });
 
 export const DeploymentSchema = z.strictObject({
-  digest: z.string().regex(/^[a-f0-9]{64}$/),
-  remoteDigest: z.string().regex(/^[a-f0-9]{64}$/),
+  digest: zu.sha256Hex(),
+  remoteDigest: zu.sha256Hex(),
   candidatePath: z.string().min(1),
   activePath: z.string().min(1),
   serviceName: Identifier,
   backupPath: z.string().optional(),
   rolledBack: z.boolean(),
-  appliedAt: z.iso.datetime(),
+  appliedAt: zu.utcDateTime(),
 });
 
 export const DynamicDnsSchema = z

@@ -1,6 +1,7 @@
 import { TerminalError } from "@restatedev/restate-sdk";
 import * as z from "zod";
 import type { ExclusiveHandlerContext } from "../../runtime/model.ts";
+import * as zu from "../../zod-utils/index.ts";
 import { sshTarget } from "../ssh/service.ts";
 import { configuredSshProfile } from "../ssh/target.ts";
 
@@ -243,7 +244,7 @@ export async function inspectAclUser(
 ): Promise<AclUser | null> {
   const output = await execAcl(ctx, target, ["GETUSER", name], passwordRef);
   try {
-    return AclUserSchema.nullable().parse(JSON.parse(output));
+    return zu.jsonString(AclUserSchema.nullable()).decode(output);
   } catch {
     throw new Error("Valkey ACL GETUSER returned an invalid observation");
   }

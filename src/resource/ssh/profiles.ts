@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as yaml from "yaml";
 import * as z from "zod";
+import * as zu from "../../zod-utils/index.ts";
 
 /**
  * Registry of the configured SSH connection profiles.
@@ -16,7 +17,7 @@ const SshProfileSchema = z.strictObject({
   /** Host name or address of the target. */
   host: z.string().min(1),
   /** TCP port of the SSH service. */
-  port: z.number().int().min(1).max(65535).default(22),
+  port: zu.port().default(22),
   /** Remote user name. */
   user: z.string().min(1),
   /** Pinned host key fingerprint, `SHA256:<base64 of the sha256 digest>`. */
