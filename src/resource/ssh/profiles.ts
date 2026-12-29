@@ -44,8 +44,8 @@ const SshProfileSchema = z.strictObject({
   /**
    * Absolute path of the runner on the target.
    *
-   * Defaults per privilege: `/usr/local/lib/offswamp/runner.py` (root-owned)
-   * on a privileged profile, `~/.local/lib/offswamp/runner.py` otherwise.
+   * Defaults per privilege: `/usr/local/lib/labbo/runner.py` (root-owned)
+   * on a privileged profile, `~/.local/lib/labbo/runner.py` otherwise.
    */
   runnerPath: z.string().min(1).optional(),
 });
@@ -161,7 +161,7 @@ export function createLazySshProfileRegistry(
   let loaded: SshProfileRegistry | undefined;
   const load = (): SshProfileRegistry => {
     loaded ??= loadSshProfileRegistry(
-      path ?? process.env.LAB_SSH_CONFIG ?? DEFAULT_SSH_CONFIG_PATH,
+      path ?? process.env.LABBO_SSH_CONFIG ?? DEFAULT_SSH_CONFIG_PATH,
     );
     return loaded;
   };
@@ -175,7 +175,7 @@ export function createLazySshProfileRegistry(
 /**
  * The registry of this deployment.
  *
- * `LAB_SSH_CONFIG` points it at another configuration file.
+ * `LABBO_SSH_CONFIG` points it at another configuration file.
  */
 export const sshProfileRegistry: SshProfileRegistry =
   createLazySshProfileRegistry();

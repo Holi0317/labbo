@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import * as restate from "@restatedev/restate-sdk";
 import { it } from "vitest";
 import * as z from "zod";
-import { runLabCli } from "../cli/index.ts";
+import { runCli } from "../cli/index.ts";
 import { queryRows, sqlLiteral } from "../cli/restate.ts";
 import { defineModel } from "./model.ts";
 import {
@@ -30,7 +30,7 @@ interface Selection {
 it("runs versioned cleanup against disposable files on real Restate", async ({
   expect,
 }) => {
-  const root = await mkdtemp(join(tmpdir(), "lab-workflow-"));
+  const root = await mkdtemp(join(tmpdir(), "labbo-workflow-"));
   const identity = async (key: string) => {
     try {
       const { ino, birthtimeNs } = await stat(join(root, key), {
@@ -244,10 +244,10 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
     async function cli(...args: string[]) {
       let stdout = "";
       let stderr = "";
-      const code = await runLabCli(args, {
+      const code = await runCli(args, {
         env: {
-          LAB_ADMIN_URL: adminUrl,
-          LAB_INGRESS_URL: `http://127.0.0.1:${ingress}`,
+          LABBO_ADMIN_URL: adminUrl,
+          LABBO_INGRESS_URL: `http://127.0.0.1:${ingress}`,
         },
         stdout: (text) => {
           stdout += text;

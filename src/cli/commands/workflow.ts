@@ -22,7 +22,7 @@ export function workflowCommand(
     )
     .addHelpText(
       "after",
-      "\nExamples:\n  lab workflow AppCaddy caddy-deploy-20261016 --input '{\"restartContainer\":false}'\n  lab workflow status AppCaddy",
+      "\nExamples:\n  labbo workflow AppCaddy caddy-deploy-20261016 --input '{\"restartContainer\":false}'\n  labbo workflow status AppCaddy",
     )
     .addOption(inputOption())
     .addOption(inputFileOption())

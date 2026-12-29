@@ -20,12 +20,12 @@ export function resolveIngressUrl(
   override: string | undefined,
   env: NodeJS.ProcessEnv,
 ): string {
-  return override ?? env.LAB_INGRESS_URL ?? "http://127.0.0.1:8080";
+  return override ?? env.LABBO_INGRESS_URL ?? "http://127.0.0.1:8080";
 }
 
 export function resolveAdminUrl(
   override: string | undefined,
   env: NodeJS.ProcessEnv,
 ): string {
-  return override ?? env.LAB_ADMIN_URL ?? "http://127.0.0.1:9070";
+  return override ?? env.LABBO_ADMIN_URL ?? "http://127.0.0.1:9070";
 }

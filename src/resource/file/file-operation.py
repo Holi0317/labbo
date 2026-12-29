@@ -66,7 +66,7 @@ def inspect(fd, name, *, digest=False):
 
 
 def replace(fd, name, expected):
-    temporary = '.lab-file-' + secrets.token_hex(12)
+    temporary = '.labbo-file-' + secrets.token_hex(12)
     handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=fd)
     try:
         with os.fdopen(handle, 'wb') as file:

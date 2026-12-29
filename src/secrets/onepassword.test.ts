@@ -153,7 +153,7 @@ it("publishes only to homelab and sends the credential over stdin", async () => 
           value: "sensitive-value",
         }),
         expect.objectContaining({
-          label: "lab-secret-metadata",
+          label: "labbo-secret-metadata",
           value: '{"appId":"500"}',
         }),
       ]),
@@ -161,7 +161,10 @@ it("publishes only to homelab and sends the credential over stdin", async () => 
   );
 });
 
-it("inspects metadata without returning plaintext", async () => {
+it.each([
+  ["labbo-secret-metadata", { issuer: "example", appId: "500" }],
+  ["lab-secret-metadata", {}],
+])("inspects %s without returning plaintext", async (label, metadata) => {
   const { onePassword: store } = await loadAdapterWithToken();
   execFile
     .mockImplementationOnce((_, __, ___, cb) => {
@@ -174,7 +177,7 @@ it("inspects metadata without returning plaintext", async () => {
           fields: [
             { label: "password", value: "secret" },
             {
-              label: "lab-secret-metadata",
+              label,
               value: '{"issuer":"example","appId":"500"}',
             },
           ],
@@ -183,7 +186,7 @@ it("inspects metadata without returning plaintext", async () => {
       );
     });
   await expect(store.inspect(ref)).resolves.toEqual({
-    metadata: { issuer: "example", appId: "500" },
+    metadata,
     hasValue: true,
   });
 });

@@ -1,4 +1,4 @@
-"""Wire-protocol tests for offswamp_runner.py.
+"""Wire-protocol tests for labbo_runner.py.
 
 Every test drives the runner as a real subprocess and speaks the channel
 protocol, so the assertions cover the exact bytes the controller exchanges
@@ -19,7 +19,7 @@ import time
 import unittest
 from pathlib import Path
 
-RUNNER = Path(__file__).with_name("offswamp_runner.py")
+RUNNER = Path(__file__).with_name("labbo_runner.py")
 TRAILER_PREFIX = b"\0offswamp:"
 
 
@@ -101,7 +101,7 @@ class ArgvMode(unittest.TestCase):
         self.assertEqual(run.result["signal"], "SIGTERM")
 
     def test_missing_program_reports_an_error_result(self) -> None:
-        run = invoke(base_request(argv=["/nonexistent/offswamp-probe"]))
+        run = invoke(base_request(argv=["/nonexistent/labbo-probe"]))
         self.assertIsNone(run.result["exitCode"])
         self.assertIn("No such file", run.result.get("error", ""))
         self.assertEqual(run.exit_code, 0)
@@ -137,9 +137,9 @@ class Environment(unittest.TestCase):
 
     def test_base_is_not_inherited_from_the_runner(self) -> None:
         inherited = dict(os.environ)
-        inherited["OFFSWAMP_TEST_INHERITED"] = "leaked"
+        inherited["LABBO_TEST_INHERITED"] = "leaked"
         payload = json.dumps(base_request(script="printf %s "
-            '"${OFFSWAMP_TEST_INHERITED:-no}"')).encode()
+            '"${LABBO_TEST_INHERITED:-no}"')).encode()
         process = subprocess.run(
             [sys.executable, str(RUNNER)],
             input=len(payload).to_bytes(4, "big") + payload,
@@ -172,7 +172,7 @@ class WorkingDirectoryAndUmask(unittest.TestCase):
 
     def test_missing_cwd_reports_an_error_result(self) -> None:
         run = invoke(
-            base_request(argv=["true"], cwd="/nonexistent/offswamp-dir")
+            base_request(argv=["true"], cwd="/nonexistent/labbo-dir")
         )
         self.assertIn("No such file", run.result.get("error", ""))
 

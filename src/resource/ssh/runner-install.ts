@@ -8,7 +8,7 @@ import type { SshProfile } from "./profiles.ts";
 
 /** The runner source as shipped in this repository. */
 export const RUNNER_SOURCE_PATH = fileURLToPath(
-  new URL("./offswamp_runner.py", import.meta.url),
+  new URL("./labbo_runner.py", import.meta.url),
 );
 
 let cachedRunnerBytes: Buffer | undefined;
@@ -34,8 +34,8 @@ function runnerPath(profile: SshProfile): string {
   return (
     profile.runnerPath ??
     (profile.sudo
-      ? "/usr/local/lib/offswamp/runner.py"
-      : "~/.local/lib/offswamp/runner.py")
+      ? "/usr/local/lib/labbo/runner.py"
+      : "~/.local/lib/labbo/runner.py")
   );
 }
 
@@ -55,7 +55,7 @@ export function runnerInvocation(profile: SshProfile): string {
 
 /** Constant staging path of one runner install; derived from the digest. */
 export function runnerStagingPath(digest: string): string {
-  return `/tmp/.offswamp-runner.${digest.slice(0, 8)}`;
+  return `/tmp/.labbo-runner.${digest.slice(0, 8)}`;
 }
 
 /** The bootstrap command that reports the installed runner's digest. */

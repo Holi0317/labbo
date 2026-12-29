@@ -38,10 +38,10 @@ describe("runner bytes", () => {
 describe("invocation and bootstrap commands", () => {
   it("the invocation is constant per profile", () => {
     expect(runnerInvocation(PROFILE)).toBe(
-      `python3 '~/.local/lib/offswamp/runner.py'`,
+      `python3 '~/.local/lib/labbo/runner.py'`,
     );
     expect(runnerInvocation(PRIVILEGED)).toBe(
-      "sudo -n python3 '/usr/local/lib/offswamp/runner.py'",
+      "sudo -n python3 '/usr/local/lib/labbo/runner.py'",
     );
     expect(runnerInvocation({ ...PROFILE, runnerPath: "/opt/runner.py" })).toBe(
       "python3 '/opt/runner.py'",
@@ -50,21 +50,21 @@ describe("invocation and bootstrap commands", () => {
 
   it("the digest check runs with the profile privilege", () => {
     expect(runnerDigestCheck(PRIVILEGED)).toBe(
-      "sudo -n sha256sum -- '/usr/local/lib/offswamp/runner.py'",
+      "sudo -n sha256sum -- '/usr/local/lib/labbo/runner.py'",
     );
   });
 
   it("the install commands are root-owned on a privileged profile", () => {
     const staging = runnerStagingPath(runnerSha256());
     expect(runnerInstallCommands(PRIVILEGED, staging)).toEqual([
-      "sudo -n install -d -m 0755 -- '/usr/local/lib/offswamp'",
+      "sudo -n install -d -m 0755 -- '/usr/local/lib/labbo'",
       `sudo -n install -m 0755 -o 0 -g 0 -- '${staging}' ` +
-        "'/usr/local/lib/offswamp/runner.py'",
+        "'/usr/local/lib/labbo/runner.py'",
       `rm -f -- '${staging}'`,
     ]);
     expect(runnerInstallCommands(PROFILE, staging)).toEqual([
-      "install -d -m 0755 -- '~/.local/lib/offswamp'",
-      `install -m 0755 -- '${staging}' ` + "'~/.local/lib/offswamp/runner.py'",
+      "install -d -m 0755 -- '~/.local/lib/labbo'",
+      `install -m 0755 -- '${staging}' ` + "'~/.local/lib/labbo/runner.py'",
       `rm -f -- '${staging}'`,
     ]);
   });

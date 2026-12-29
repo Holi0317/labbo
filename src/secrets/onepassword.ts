@@ -91,7 +91,7 @@ const ItemFieldsSchema = z.object({
     z.object({ label: z.string(), value: z.string().optional() }),
   ),
 });
-const metadataLabel = "lab-secret-metadata";
+const metadataLabel = "labbo-secret-metadata";
 /** Metadata stored in the item's dedicated text field. */
 const MetadataSchema = z.record(z.string(), z.string());
 

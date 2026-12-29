@@ -107,7 +107,7 @@ async function withStagedUpload(
   timeoutSec: number,
   place: (path: string) => Promise<void>,
 ): Promise<void> {
-  const staging = `/tmp/lab-upload-${crypto.randomUUID()}`;
+  const staging = `/tmp/labbo-upload-${crypto.randomUUID()}`;
   const data = Buffer.from(content, "utf8");
   let cleanupFailed = false;
   try {

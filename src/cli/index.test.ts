@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { runLabCli } from "./index.ts";
+import { runCli } from "./index.ts";
 
 interface RecordedRequest {
   input: Parameters<typeof fetch>[0];
@@ -32,7 +32,7 @@ it("model invocation encodes path keys and sends the supplied JSON", async ({
   const io = dependencies(fetcher);
   const input = { spec: { content: "unit content", ssh: "athena" } };
 
-  const code = await runLabCli(
+  const code = await runCli(
     [
       "model",
       "File",
@@ -67,7 +67,7 @@ it("workflow runs are sent asynchronously unless --wait is requested", async ({
   };
   const io = dependencies(fetcher);
 
-  const code = await runLabCli(
+  const code = await runCli(
     ["workflow", "AppCaddy", "caddy-2026-10-16", "--input", "{}"],
     io.overrides,
   );
@@ -92,7 +92,7 @@ it("workflow --wait calls request/response and honors an explicit handler", asyn
   };
   const io = dependencies(fetcher);
 
-  const code = await runLabCli(
+  const code = await runCli(
     ["workflow", "AppCaddy", "caddy-2026-10-16", "gate", "--wait"],
     io.overrides,
   );
@@ -111,7 +111,7 @@ it("workflow --send and --wait are mutually exclusive", async ({ expect }) => {
   };
   const io = dependencies(fetcher);
 
-  const code = await runLabCli(
+  const code = await runCli(
     ["workflow", "AppCaddy", "caddy-2026-10-16", "--send", "--wait"],
     io.overrides,
   );
@@ -159,7 +159,7 @@ it.each([
       requests.push({ input, init });
       return Response.json(result);
     });
-    const code = await runLabCli(
+    const code = await runCli(
       [
         "workflow",
         operation,
@@ -188,7 +188,7 @@ it.each(["", " ", "-1", "1.5", "1e2", "0x10", "12x", "9007199254740992"])(
   async (generation) => {
     const fetcher = vi.fn<typeof fetch>();
     const io = dependencies(fetcher);
-    const code = await runLabCli(
+    const code = await runCli(
       ["workflow", "prune", "AppCaddy", "--generation", generation],
       io.overrides,
     );
@@ -219,7 +219,7 @@ it.each([
 ])("workflow rejects $args without a request", async ({ args, error }) => {
   const fetcher = vi.fn<typeof fetch>();
   const io = dependencies(fetcher);
-  const code = await runLabCli(["workflow", ...args], io.overrides);
+  const code = await runCli(["workflow", ...args], io.overrides);
 
   expect(code).toBe(1);
   expect(fetcher).not.toHaveBeenCalled();
@@ -231,7 +231,7 @@ it("workflow prune reports a stale generation without fetching a new one", async
     Response.json({ message: "Stale generation" }, { status: 409 }),
   );
   const io = dependencies(fetcher);
-  const code = await runLabCli(
+  const code = await runCli(
     ["workflow", "prune", "AppCaddy", "--generation", "3"],
     io.overrides,
   );
@@ -264,7 +264,7 @@ it("runs safely quotes service filters and parses SQL rows", async ({
   };
   const io = dependencies(fetcher);
 
-  const code = await runLabCli(
+  const code = await runCli(
     ["runs", "--service", "File' OR '1'='1", "--limit", "10"],
     io.overrides,
   );
@@ -302,7 +302,7 @@ it("status retrieves one invocation by its ID", async ({ expect }) => {
   };
   const io = dependencies(fetcher);
 
-  const code = await runLabCli(["status", "inv_123"], io.overrides);
+  const code = await runCli(["status", "inv_123"], io.overrides);
 
   expect(code).toBe(0);
   expect(String(request?.input)).toBe("http://127.0.0.1:9070/query");
@@ -320,7 +320,7 @@ it("invalid JSON input fails before contacting Restate", async ({ expect }) => {
   };
   const io = dependencies(fetcher);
 
-  const code = await runLabCli(
+  const code = await runCli(
     ["model", "File", "/tmp/file", "apply", "--input", "{broken"],
     io.overrides,
   );
@@ -340,7 +340,7 @@ it("unknown options are rejected before contacting Restate", async ({
   };
   const io = dependencies(fetcher);
 
-  const code = await runLabCli(["runs", "--bogus"], io.overrides);
+  const code = await runCli(["runs", "--bogus"], io.overrides);
 
   expect(code).toBe(1);
   expect(called).toBe(false);
@@ -357,7 +357,7 @@ it("kill force-finalizes an invocation via the admin API", async ({
   };
   const io = dependencies(fetcher);
 
-  const code = await runLabCli(["kill", "inv_123"], io.overrides);
+  const code = await runCli(["kill", "inv_123"], io.overrides);
 
   expect(code).toBe(0);
   expect(String(requests[0]?.input)).toBe(
@@ -376,7 +376,7 @@ it("purge clears the journal of a killed invocation", async ({ expect }) => {
   };
   const io = dependencies(fetcher);
 
-  const code = await runLabCli(["purge", "inv_123"], io.overrides);
+  const code = await runCli(["purge", "inv_123"], io.overrides);
 
   expect(code).toBe(0);
   expect(String(requests[0]?.input)).toBe(
@@ -396,7 +396,7 @@ it("state wipe posts a targeted per-instance state reset", async ({
   };
   const io = dependencies(fetcher);
 
-  const code = await runLabCli(
+  const code = await runCli(
     ["state", "wipe", "File", "/etc/systemd/system/httpbin.container"],
     io.overrides,
   );
@@ -420,7 +420,7 @@ it("admin API errors surface the operation and HTTP status", async ({
     new Response('{"message":"invocation not found"}', { status: 404 });
   const io = dependencies(fetcher);
 
-  const code = await runLabCli(["kill", "inv_missing"], io.overrides);
+  const code = await runCli(["kill", "inv_missing"], io.overrides);
 
   expect(code).toBe(1);
   expect(io.stderr.join("")).toMatch(
@@ -429,15 +429,15 @@ it("admin API errors surface the operation and HTTP status", async ({
 });
 
 it.each<[string[], string]>([
-  [["--help"], "Homelab Restate control CLI"],
+  [["--help"], "Labbo Restate control CLI"],
   [["help", "state"], "Manage virtual-object state"],
-  [["help", "state", "wipe"], "lab state wipe File"],
+  [["help", "state", "wipe"], "labbo state wipe File"],
   [["workflow", "-h"], "--input-file"],
 ])("renders help for %j without dispatching", async (argv, text) => {
   const io = dependencies(async () => {
     throw new Error("help must not contact Restate");
   });
-  expect(await runLabCli(argv, io.overrides)).toBe(0);
+  expect(await runCli(argv, io.overrides)).toBe(0);
   expect(io.stdout.join("")).toContain(text);
   expect(io.stderr).toEqual([]);
 });
@@ -450,7 +450,7 @@ it("accepts interleaved options and treats --help after -- as a literal key", as
     requests.push({ input, init });
     return new Response("{}");
   });
-  const code = await runLabCli(
+  const code = await runCli(
     ["workflow", "--input={}", "AppCaddy", "--wait", "--", "--help"],
     io.overrides,
   );
@@ -474,7 +474,7 @@ it.each<[string[], RegExp]>([
       called = true;
       return new Response("{}");
     });
-    expect(await runLabCli(argv, io.overrides)).toBe(1);
+    expect(await runCli(argv, io.overrides)).toBe(1);
     expect(called).toBe(false);
     expect(io.stderr.join("")).toMatch(error);
   },

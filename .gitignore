@@ -2,6 +2,7 @@
 .restate/
 node_modules/
 dist/
+__pycache__/
 
 # Beads / Dolt files (added by bd init)
 .dolt/

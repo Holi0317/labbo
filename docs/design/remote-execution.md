@@ -101,10 +101,11 @@ the profile launches `sudo -n python3 <runner path>`.
 
 The [controller](../../src/resource/ssh/runner.ts) sends a length-prefixed
 JSON request followed by child stdin bytes. The
-[runner](../../src/resource/ssh/offswamp_runner.py) executes argv directly
+[runner](../../src/resource/ssh/labbo_runner.py) executes argv directly
 with an explicit base environment plus `env`, independent of SSH environment
 forwarding. Child output streams back with a nonce-tagged JSON result trailer
 on stderr. A protocol version mismatch fails the invocation.
+The v2 trailer still uses `offswamp:` as its wire marker.
 
 Test domain commands and state transitions without a network. `SshTransport`
 supports fake transports for model tests; local SSH server tests exercise

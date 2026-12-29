@@ -15,7 +15,7 @@ export function modelCommand(dependencies: CliDependencies) {
     .description("Invoke a model (virtual object) handler")
     .addHelpText(
       "after",
-      "\nExamples:\n  lab model File /etc/example.conf refresh --input-file ./file-spec.json",
+      "\nExamples:\n  labbo model File /etc/example.conf refresh --input-file ./file-spec.json",
     )
     .addOption(inputOption())
     .addOption(inputFileOption())

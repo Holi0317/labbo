@@ -1,5 +1,5 @@
 {
-  "name": "@holi0317/homeserver-compose",
+  "name": "@holi0317/labbo",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lab": "tsx src/cli/main.ts"
+    "labbo": "tsx src/cli/main.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

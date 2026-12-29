@@ -56,7 +56,7 @@ Environment=ZITADEL_SAML_DEFAULTLOGINURLV2=https://auth.holi0317.net/ui/v2/login
 Environment=ZITADEL_LOGSTORE_ACCESS_STDOUT_ENABLED=true
 # Single-replica Zitadel: in-process cache for instance/org lookups.
 # Valkey distributed cache was evaluated and rejected (no consistency
-# benefit for one replica; memory is faster) - decision on lab-vep.2.
+# benefit for one replica; memory is faster).
 Environment=ZITADEL_CACHES_CONNECTORS_MEMORY_ENABLED=true
 Environment=ZITADEL_CACHES_INSTANCE_CONNECTOR=memory
 Environment=ZITADEL_CACHES_ORGANIZATION_CONNECTOR=memory

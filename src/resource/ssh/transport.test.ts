@@ -31,7 +31,7 @@ function exec(
 /**
  * The tests run the real runner: the fake SSH server pipes each channel
  * into `/bin/sh -c <command>`, so `python3 <runner path>` executes
- * `offswamp_runner.py` locally and the assertions cover the exact
+ * `labbo_runner.py` locally and the assertions cover the exact
  * wire protocol the target sees.
  */
 
@@ -432,7 +432,7 @@ it("stages scripts and runs them under the named interpreter", async ({
     const staged = await exec(server.profile, {
       run: { script: "printf '%s' $0" },
     });
-    expect(staged.stdout).toMatch(/offswamp-script-/);
+    expect(staged.stdout).toMatch(/labbo-script-/);
     const errexit = await exec(server.profile, {
       run: { script: "printf before; false; printf after" },
     });
@@ -555,9 +555,9 @@ describe("runner bootstrap", () => {
   }) => {
     const server = await commandServer();
     try {
-      const directory = mkdtempSync(join(tmpdir(), "lab-runner-"));
+      const directory = mkdtempSync(join(tmpdir(), "labbo-runner-"));
       const target = join(directory, "runner.py");
-      const staging = `/tmp/.offswamp-runner.${runnerSha256().slice(0, 8)}`;
+      const staging = `/tmp/.labbo-runner.${runnerSha256().slice(0, 8)}`;
       const result = await exec(
         { ...server.profile, runnerPath: target },
         { run: { argv: ["printf", "%s", "ok"] } },
@@ -594,7 +594,7 @@ describe("runner bootstrap", () => {
     const server = await commandServer({ recordOnly: true });
     try {
       const target = join(
-        mkdtempSync(join(tmpdir(), "lab-runner-")),
+        mkdtempSync(join(tmpdir(), "labbo-runner-")),
         "runner.py",
       );
       await expect(
@@ -615,7 +615,7 @@ describe("writeFile", () => {
   }) => {
     const server = await commandServer();
     try {
-      const dest = join(mkdtempSync(join(tmpdir(), "lab-ssh-")), "dest.conf");
+      const dest = join(mkdtempSync(join(tmpdir(), "labbo-ssh-")), "dest.conf");
       await writeFile(server.profile, dest, "managed content\n", {
         mode: "0640",
         timeoutSec: 300,
@@ -627,7 +627,7 @@ describe("writeFile", () => {
       expect(server.execs[1]?.command).toBe(RUNNER_INVOCATION);
       const install = channelRequest(server.execs[1]!);
       const staging = install.argv?.[4] ?? "";
-      expect(staging).toMatch(/^\/tmp\/lab-upload-[0-9a-f-]+$/);
+      expect(staging).toMatch(/^\/tmp\/labbo-upload-[0-9a-f-]+$/);
       expect(install.argv).toEqual([
         "install",
         "-m",
@@ -657,7 +657,7 @@ describe("writeFile", () => {
           : undefined,
     });
     try {
-      await writeFile(server.profile, "/etc/lab-test.conf", "content\n", {
+      await writeFile(server.profile, "/etc/labbo-test.conf", "content\n", {
         mode: "2755",
         owner: "0",
         group: "0",
@@ -665,7 +665,7 @@ describe("writeFile", () => {
       });
       const install = channelRequest(server.execs[1]!);
       const staging = install.argv?.[8] ?? "";
-      expect(staging).toMatch(/^\/tmp\/lab-upload-[0-9a-f-]+$/);
+      expect(staging).toMatch(/^\/tmp\/labbo-upload-[0-9a-f-]+$/);
       expect(install.argv).toEqual([
         "install",
         "-m",
@@ -676,7 +676,7 @@ describe("writeFile", () => {
         "0",
         "--",
         staging,
-        "/etc/lab-test.conf",
+        "/etc/labbo-test.conf",
       ]);
       expect(server.removed).toEqual([staging]);
       expect(server.staged.has(staging)).toBe(false);
@@ -709,7 +709,7 @@ describe("writeFile", () => {
     "cleans up after upload or placement ($error)",
     async ({ failWrite, failRemove, failInstall, error }) => {
       const server = await commandServer({ failWrite, failRemove });
-      const dir = mkdtempSync(join(tmpdir(), "lab-ssh-"));
+      const dir = mkdtempSync(join(tmpdir(), "labbo-ssh-"));
       const dest = join(
         dir,
         ...(failInstall ? ["missing", "destination"] : ["destination"]),
@@ -723,7 +723,7 @@ describe("writeFile", () => {
         ).rejects.toThrow(error);
         expect(existsSync(dest)).toBe(!failWrite && !failInstall);
         expect(server.removed).toEqual([
-          expect.stringMatching(/^\/tmp\/lab-upload-/),
+          expect.stringMatching(/^\/tmp\/labbo-upload-/),
         ]);
         expect(existsSync(server.removed[0]!)).toBe(failRemove);
       } finally {

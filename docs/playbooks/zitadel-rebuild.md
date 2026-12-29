@@ -13,7 +13,7 @@ separately so Login cannot pick up a stale `login-client.pat`. Use a new run
 ID for each invocation; `--wait` waits for completion.
 
 ```sh
-pnpm lab workflow AppZitadel "zitadel-$(uuidgen)" --wait
+pnpm labbo workflow AppZitadel "zitadel-$(uuidgen)" --wait
 ```
 
 Check `https://auth.holi0317.net/.well-known/openid-configuration` for the
@@ -52,7 +52,7 @@ out of shell history, command arguments and logs.
 ## 3. Reconnect applications
 
 If the worker retained inventory from the previous instance, review
-`pnpm lab workflow status AppGrafana` and `pnpm lab workflow status AppJellyfin`.
+`pnpm labbo workflow status AppGrafana` and `pnpm labbo workflow status AppJellyfin`.
 Resolve stale ownership bindings before proceeding; do not destroy live
 resources to clear an identity mismatch.
 
@@ -64,8 +64,8 @@ instead. If the host still has the old `jellyfin-oidc-client-secret`, follow
 before running `AppJellyfin`.
 
 ```sh
-pnpm lab workflow AppGrafana "grafana-$(uuidgen)" --wait
-pnpm lab workflow AppJellyfin "jellyfin-$(uuidgen)" --wait
+pnpm labbo workflow AppGrafana "grafana-$(uuidgen)" --wait
+pnpm labbo workflow AppJellyfin "jellyfin-$(uuidgen)" --wait
 ```
 
 Grafana restarts during apply. Recreate the Jellyfin container if it still

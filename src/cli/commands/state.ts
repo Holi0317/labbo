@@ -11,7 +11,7 @@ export function stateWipeCommand(dependencies: CliDependencies) {
     )
     .addHelpText(
       "after",
-      "\nExamples:\n  lab state wipe File /etc/systemd/system/httpbin.container",
+      "\nExamples:\n  labbo state wipe File /etc/systemd/system/httpbin.container",
     )
     .addOption(adminUrlOption())
     .addOption(jsonOption())

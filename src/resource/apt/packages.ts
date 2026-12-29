@@ -61,7 +61,7 @@ done`;
 
 // Different resource keys on the same host share this lock. Recheck after
 // acquiring it so the result only includes packages this invocation installed.
-const installMissing = `exec 9>/run/homeserver-compose-apt.lock
+const installMissing = `exec 9>/run/labbo-apt.lock
 flock -x 9
 missing=$(
 ${probeMissing}

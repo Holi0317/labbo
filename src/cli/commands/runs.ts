@@ -24,7 +24,7 @@ export function runsCommand(dependencies: CliDependencies) {
     .description("List Restate invocations")
     .addHelpText(
       "after",
-      "\nExamples:\n  lab runs --service AppCaddy --limit 10",
+      "\nExamples:\n  labbo runs --service AppCaddy --limit 10",
     )
     .addOption(adminUrlOption())
     .addOption(jsonOption())

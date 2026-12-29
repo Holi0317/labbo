@@ -49,7 +49,7 @@ const model = defineModel({
   spec: SpecSchema,
   snapshotSpec: (spec) => ({ ...spec }),
   description: "model used by the defineModel tests",
-  metadata: { owner: "lab" },
+  metadata: { owner: "example" },
   options: { enableLazyState: true },
   refresh: {
     handler: async ({ ctx, key, spec }) => ({
@@ -211,7 +211,7 @@ it("model custom methods cannot replace lifecycle handlers", ({ expect }) => {
 
 it("model object options are forwarded to restate", ({ expect }) => {
   expect(routes.description).toBe("model used by the defineModel tests");
-  expect(routes.metadata).toEqual({ owner: "lab" });
+  expect(routes.metadata).toEqual({ owner: "example" });
   expect(routes.options).toEqual({ enableLazyState: true });
 });
 

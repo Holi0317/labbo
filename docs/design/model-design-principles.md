@@ -143,7 +143,7 @@ neither ownership nor deletion rights.
 to active inventory. Missing declarations become pending; redeclaring one
 cancels its pending removal. Reconcile incomplete runs before cleanup.
 
-Review `pnpm lab workflow status <workflow>` first. Use its current generation
+Review `pnpm labbo workflow status <workflow>` first. Use its current generation
 with the [workflow commands](../../src/cli/commands/workflow.ts):
 
 - `prune` processes pending batches oldest first, reversing first-dispatch
@@ -154,7 +154,7 @@ with the [workflow commands](../../src/cli/commands/workflow.ts):
   artifacts only when supported. Unknown, unreconciled or protected claims
   block cleanup. A routine apply cannot lift recorded protection.
 - To retain an artifact, stop declaring it and explicitly hand off its active
-  or pending entry with `pnpm lab workflow forget <workflow> <model> <key>
+  or pending entry with `pnpm labbo workflow forget <workflow> <model> <key>
   --generation N --reason <text>`. This checks the recorded binding and
   protections without contacting the target. Like `terraform state rm`, it
   ends management immediately without deleting the artifact. Leaving the

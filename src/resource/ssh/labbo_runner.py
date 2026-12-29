@@ -229,7 +229,7 @@ def execute(request: dict) -> dict:
         # A private file, not a pipe: interpreters expect seekable input,
         # and a pipe would need a concurrent writer past its buffer. The
         # file lives for the duration of the child and is removed after it.
-        descriptor, staged = tempfile.mkstemp(prefix="offswamp-script-")
+        descriptor, staged = tempfile.mkstemp(prefix="labbo-script-")
         with os.fdopen(descriptor, "w", encoding="utf-8") as stage:
             stage.write(script)
         argv = [staged if word == SCRIPT_PLACEHOLDER else word for word in argv]
@@ -353,7 +353,7 @@ def main() -> int:
         request = parse_request(read_request(0))
     except ProtocolError as error:
         # Without a parsed request there is no trusted nonce, so no trailer.
-        sys.stderr.write(f"offswamp runner: {error}\n")
+        sys.stderr.write(f"labbo runner: {error}\n")
         return 2
     try:
         validate_request(request)

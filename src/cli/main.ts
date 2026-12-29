@@ -1,3 +1,3 @@
-import { runLabCli } from "./index.ts";
+import { runCli } from "./index.ts";
 
-process.exitCode = await runLabCli(process.argv.slice(2));
+process.exitCode = await runCli(process.argv.slice(2));

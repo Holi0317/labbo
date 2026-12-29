@@ -71,9 +71,9 @@ updated configuration. Use a fresh `Machine` key **and** fresh `--input`
 
 ```sh
 run_id="machine-$(uuidgen)"
-pnpm lab workflow Machine "$run_id" --input "{\"runId\":\"$run_id\"}"
-pnpm lab runs
-pnpm lab status <invocation-id>
+pnpm labbo workflow Machine "$run_id" --input "{\"runId\":\"$run_id\"}"
+pnpm labbo runs
+pnpm labbo status <invocation-id>
 ```
 
 `MachineBootstrap` installs packages, starts the persistent mount, configures

@@ -11,12 +11,12 @@ export const inputFileOption = () =>
 export const ingressUrlOption = () =>
   new Option(
     "--ingress-url <url>",
-    "Restate ingress URL (default: $LAB_INGRESS_URL or http://127.0.0.1:8080)",
+    "Restate ingress URL (default: $LABBO_INGRESS_URL or http://127.0.0.1:8080)",
   );
 export const adminUrlOption = () =>
   new Option(
     "--admin-url <url>",
-    "Restate admin URL (default: $LAB_ADMIN_URL or http://127.0.0.1:9070)",
+    "Restate admin URL (default: $LABBO_ADMIN_URL or http://127.0.0.1:9070)",
   );
 export const jsonOption = () =>
   new Option("--json", "Print machine-readable JSON output");

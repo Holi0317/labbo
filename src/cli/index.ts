@@ -9,19 +9,19 @@ import { statusCommand } from "./commands/status.ts";
 import { workflowCommand } from "./commands/workflow.ts";
 import { defaultDependencies, type CliDependencies } from "./dependencies.ts";
 
-export async function runLabCli(
+export async function runCli(
   argv: string[],
   overrides: Partial<CliDependencies> = {},
 ): Promise<number> {
   const dependencies = { ...defaultDependencies, ...overrides };
-  const program = new Command("lab")
-    .description("Homelab Restate control CLI")
+  const program = new Command("labbo")
+    .description("Labbo Restate control CLI")
     .configureOutput({
       writeOut: dependencies.stdout,
       writeErr: dependencies.stderr,
       outputError: (message, write) =>
         write(
-          `lab: ${message.replace(/^error: unknown option/, "Unknown option").replace(/^error: /, "")}`,
+          `labbo: ${message.replace(/^error: unknown option/, "Unknown option").replace(/^error: /, "")}`,
         ),
     })
     .exitOverride()
@@ -47,7 +47,7 @@ export async function runLabCli(
     return 0;
   } catch (error) {
     if (error instanceof CommanderError) return error.exitCode;
-    dependencies.stderr(`lab: ${formatError(error)}\n`);
+    dependencies.stderr(`labbo: ${formatError(error)}\n`);
     return 1;
   }
 }

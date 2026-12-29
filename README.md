@@ -1,4 +1,4 @@
-# Homelab
+# Labbo
 
 This repository manages one Debian host, `athena`, over Tailscale SSH.
 A local Restate worker runs the TypeScript workflows. **Workflow runs change
@@ -35,16 +35,23 @@ changing the token or SSH profiles.
 pitchfork start restate worker
 # Register the worker on a new Restate instance.
 pnpm exec restate deployments register http://127.0.0.1:9080
-pnpm lab --help
+pnpm labbo --help
 ```
 
 Restate keeps its journal and object state in `.restate/`. The CLI uses
 local ingress (`:8080`) and [admin/UI](http://127.0.0.1:9070) by default;
-`LAB_INGRESS_URL` and `LAB_ADMIN_URL` override them.
+`LABBO_INGRESS_URL` and `LABBO_ADMIN_URL` override them.
 
 [Pitchfork](pitchfork.toml) sets 30-day defaults for journal, idempotency
 and workflow completion retention. Allow for that history on disk. Its
 expiry does not retire resources or clear ownership.
+
+When upgrading from the old names, pause submissions and drain outstanding work
+before stopping the old `homelab` Pitchfork namespace. Keep `.restate/`, update
+any `LAB_*` overrides to `LABBO_*`, then start the new `labbo` namespace. Do not
+run the two workers concurrently: their APT operations use different lock paths.
+The new worker installs and verifies `/usr/local/lib/labbo/runner.py` on first
+use. Keep the old runner on the host until rollback is no longer needed.
 
 ## Run and inspect
 
@@ -54,17 +61,17 @@ Generate one new value for both on every run:
 
 ```sh
 run_id="machine-$(uuidgen)"
-pnpm lab workflow Machine "$run_id" --input "{\"runId\":\"$run_id\"}"
+pnpm labbo workflow Machine "$run_id" --input "{\"runId\":\"$run_id\"}"
 ```
 
 Submission returns an invocation ID, not a success verdict. Use `--wait` to
 wait for completion, or inspect the run and individual owners separately:
 
 ```sh
-pnpm lab runs
-pnpm lab status <invocation-id>
-pnpm lab workflow status MachineBootstrap
-pnpm lab model SystemdUnit srv-persistent.mount status
+pnpm labbo runs
+pnpm labbo status <invocation-id>
+pnpm labbo workflow status MachineBootstrap
+pnpm labbo model SystemdUnit srv-persistent.mount status
 ```
 
 Model `status` reads the saved snapshot. `refresh` observes the remote resource

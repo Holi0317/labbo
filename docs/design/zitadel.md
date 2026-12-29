@@ -54,7 +54,7 @@ Jellyfin sets `clientSecretDestination` to `jellyfin/oidc-client-secret`.
 Before creating an app, the [OIDC model](../../src/resource/zitadel/oidc-app.ts)
 checks that the destination is free. It publishes the one-time secret and
 provenance together, then checks the record. For an existing app it requires
-a nonempty password and matching `issuer` and `appId` in `lab-secret-metadata`.
+a nonempty password and matching `issuer` and `appId` in `labbo-secret-metadata`.
 Use the Zitadel **app ID**, not the OAuth client ID. Matching metadata does
 not prove the password still works.
 

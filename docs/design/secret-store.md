@@ -43,7 +43,7 @@ and logs. This boundary does not protect rendered files on the target host.
   otherwise metadata and whether there is exactly one nonempty password.
   Duplicate titles and provider failures are errors, not missing items.
 - `create` checks for an existing title, then creates a Login item with the
-  password and optional `lab-secret-metadata` JSON string map. It never edits
+  password and optional `labbo-secret-metadata` JSON string map. It never edits
   an item. The check and create are separate calls, not an atomic reservation.
   Avoid concurrent writers to the same destination.
 
