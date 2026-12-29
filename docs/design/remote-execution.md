@@ -14,6 +14,11 @@ from [`config/ssh.yaml`](../../config/ssh.yaml). The profile supplies the host,
 port, user, pinned host key fingerprint and privilege. Profiles require
 `sudo: true`; commands cannot override it.
 
+Use the default privileged runner path. The profile registry does not
+forward a custom `runnerPath`. Keep one profile per `user@host:port`:
+the connection pool reuses that endpoint without rechecking a second
+profile's host key pin, and runner verification is cached on the connection.
+
 `Ssh` journals profile resolution and the remote operation separately.
 Replay uses the recorded profile even if configuration changes. Unknown
 profiles are terminal errors. Call the target directly, **not** inside

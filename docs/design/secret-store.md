@@ -1,11 +1,34 @@
 # Secret store
 
-Workflows pass logical references, not credentials. The worker's
-[1Password adapter](../../src/secrets/onepassword.ts) maps each `/` to `.`
-and reads the `password` field in `homelab`. For example,
-`zitadel/admin-service-key` resolves to `op://homelab/zitadel.admin-service-key/password`.
-The worker needs `op` and `OP_SERVICE_ACCOUNT_TOKEN` at startup; it does not
-use an operator's interactive session.
+[src/secrets](../../src/secrets/)
+
+Workflows passes logical reference for credentials around. Should never pass
+credentials, especially across restate serialization boundary as those would get
+stored in plain text in restate.
+
+The only secret store implementation today is 1password (onepassword.ts). It is
+configured to use `OP_SERVICE_ACCOUNT_TOKEN` and have read write access to
+`homelab` vault. All items are stored under that vault.
+
+onepassword secret store will convert `/` into `.` in the secret name.
+
+## Naming convention
+
+In model specs:
+
+- Use `secretRef` or `...SecretRef` for an input that is referring to a secret
+- Use `...SecretDestination` for a credential the model publishes to
+- Secrets should be named as `<namespace>/<item>`. The actual naming scheme is
+  pretty loose so adapt to how we name existing secrets
+
+## Design principal
+
+While we only have 1password as the only secret store (and probably will ever
+only this), when designing `SecretStore` interface and related features, make sure:
+
+- Never use functions in onepassword.ts directly. All interaction should go through `SecretStore` interface
+- Consider `SecretStore` as an adapter, where we can implement it via other
+  backends, like AWS SSM, GCP Secret Manager and Hashicorp Vault.
 
 ## Current behavior
 

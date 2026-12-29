@@ -1,13 +1,26 @@
 # Homelab
 
-TypeScript workflows run on a local Restate worker and manage one Debian host
-through Tailscale SSH. The design borrows resource tracking from Terraform,
-reconciliation from Kubernetes, agentless host management from Ansible and
-command steps from GitHub Actions.
+This repository manages one Debian host, `athena`, over Tailscale SSH.
+A local Restate worker runs the TypeScript workflows. **Workflow runs change
+the server.**
 
-**Workflow runs change the server.** For a replacement
-host, start with [provision a new server](docs/playbooks/new-server.md).
+For a replacement host, start with [provision a new server](docs/playbooks/new-server.md).
 If the identity database was reset, see [rebuild Zitadel](docs/playbooks/zitadel-rebuild.md).
+
+## Scope and assumptions
+
+- **Run on demand, like an Ansible playbook.** You start a run; Restate
+  journals the work and can resume it after interruption. Nothing continuously
+  corrects drift. There is no separate plan phase or automatic pruning.
+- **One deployment, several workflows.** [Machine](src/app/machine/workflow.ts)
+  orders bootstrap, storage and application workflows. You can rerun an app
+  separately when its prerequisites are ready. Each managed workflow keeps
+  its own inventory across runs; `Machine` does not own it.
+- **Build for this homelab.** Extend the runtime with models and workflows as
+  this deployment needs them. Keep host and application choices in
+  [the declarations](src/app/) rather than generalizing the runtime for
+  hypothetical deployments. Adding an SSH profile alone does not make
+  resource keys or workflow inventories independent per host.
 
 ## Start the control plane
 
@@ -28,6 +41,10 @@ pnpm lab --help
 Restate keeps its journal and object state in `.restate/`. The CLI uses
 local ingress (`:8080`) and [admin/UI](http://127.0.0.1:9070) by default;
 `LAB_INGRESS_URL` and `LAB_ADMIN_URL` override them.
+
+[Pitchfork](pitchfork.toml) sets 30-day defaults for journal, idempotency
+and workflow completion retention. Allow for that history on disk. Its
+expiry does not retire resources or clear ownership.
 
 ## Run and inspect
 
@@ -60,4 +77,4 @@ an object's stored state. None undoes remote changes.
 - [Model lifecycle and ownership](docs/design/model-design-principles.md)
 - [Remote execution and worker changes](docs/design/remote-execution.md)
 - [Ingress](docs/design/ingress.md) and [Zitadel](docs/design/zitadel.md)
-- [Secret store proposal](docs/design/secret-store.md)
+- [Secret store](docs/design/secret-store.md)

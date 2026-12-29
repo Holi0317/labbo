@@ -7,10 +7,12 @@ Homelab setup. Basically ideas from ansible + terraform ideas, but implemented i
 
 # Where to look for documentations
 
-- Model development: See `./docs/design/model-design-principles.md` before adding or changing resource models
-- Remote execution / ssh: See `./docs/design/remote-execution.md`
-- Other topic might have guidance under `./docs/design` as well
-- For planning, use beads instead of writing down separate markdown files
+- Resource models, workflow declarations, ownership, adoption and retirement: Read `docs/design/model-design-principles.md` before changes.
+- Remote execution and SSH: Read `docs/design/remote-execution.md`.
+- Secret handling: Read `docs/design/secret-store.md`.
+- Other design decisions and operational playbooks: See `README.md`.
+
+Treat repository documentation as authoritative over recalled agent memories.
 
 ## Writing documentations
 

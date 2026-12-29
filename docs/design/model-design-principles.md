@@ -21,6 +21,8 @@ Use [`defineModel`](../../src/runtime/model.ts) for the lifecycle and
 and internal model calls do not. For example, `SystemdUnit` uses `File` to
 install its source. Don't also declare that file in the workflow: two model
 addresses do not share a lock just because they write the same path.
+`SystemdUnit` must still recognize its source file at removal time. Track
+the artifacts a model owns, not every model it calls.
 
 Keep domain policy out of the [SSH transport](remote-execution.md). Resolve
 [secrets](secret-store.md) inside the activity that consumes them. A redacted
@@ -43,6 +45,10 @@ succeed before Restate records its result. After an ambiguous outcome, inspect
 the target before repeating the write. Reuse a verified result, finish missing
 steps, or stop and explain how to recover if identity is uncertain. Don't
 regenerate a lost credential or replace an unfamiliar object to make a retry pass.
+
+For example, [bootstrap](../../src/app/machine/terminfo.ts) runs `tic` every
+time. If the upload succeeds but compilation fails, the next run sees an
+unchanged source file. Skipping compilation then would leave stale terminfo.
 
 A script isn't a transaction. Choose the guarantee the operation needs:
 
@@ -80,6 +86,11 @@ Distinguish three identities:
   records the owner, resolved target and version. The target guards against
   redirecting a key to another host or provider instance.
 
+`WorkflowOwner` serializes runs and cleanup for one owner. `WorkflowDispatch`
+serializes managed applies for each owner and resource address. Runs with
+`adoptFrom` also pass through a shared gate **before** entering the destination
+owner so two owners cannot each hold their own lock while waiting for the other.
+
 A claim gives a workflow authority over a declaration, not necessarily the
 artifact. Opt into [managed calls](../../src/runtime/ownership.ts) with
 `ownership`. Resolve a stable, non-secret `target`. Use `bind` to distinguish:
@@ -107,6 +118,10 @@ checks its creation identity, installed declarations and live consumers.
 
 ### Moving a declaration
 
+> **Not yet tried on Athena.** On the first cross-workflow transfer, append
+> a short note here with the order of runs, what changed in both inventories
+> and any recovery steps needed, even if the transfer did not finish.
+
 Moving code into a helper doesn't change ownership. Renaming or splitting a
 workflow does. Set `adoptFrom` on the destination to the previous service names
 and move the declarations. A direct managed apply can transfer those claims
@@ -118,6 +133,11 @@ the claim version and blocks cleanup until the owner reconciles it. It grants
 neither ownership nor deletion rights.
 
 ## Retirement
+
+> **Not yet tried on Athena.** On the first managed retirement, append a
+> short note here with the operation attempted, what happened to the inventory
+> and host artifacts, and any blockers or recovery steps. Record failed
+> attempts too.
 
 **Apply never prunes.** Only a complete, converged run promotes its declarations
 to active inventory. Missing declarations become pending; redeclaring one
