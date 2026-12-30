@@ -186,13 +186,15 @@ function fakeContext(
             case "stop":
               host.active = false;
               break;
-            case "ln":
             case "enable":
               host.links.push({
                 path: linkPath,
                 target: fragment,
                 identity: `1:3:${++version}`,
               });
+              break;
+            case "disable":
+              host.links = [];
               break;
             case "scan-links":
               stdout = JSON.stringify({ links: host.links });
@@ -362,35 +364,55 @@ it("rejects unsupported systemctl service overrides", ({ expect }) => {
   }
 });
 
-it("quadlet apply converges enablement and running state without content drift", async ({
-  expect,
-}) => {
-  const { ctx, host, events } = fakeContext({ existing: true });
-  const result = await routes.apply(ctx, { spec: ownedSpec });
-  expect(result).toMatchObject({ changed: false, action: null });
-  expect(host).toMatchObject({ active: true, file: "1:2:1" });
-  expect(host.links).toEqual([
-    expect.objectContaining({
-      target: "/run/systemd/generator/httpbin.service",
-    }),
-  ]);
-  expect(events.indexOf("daemon-reload")).toBeLessThan(events.indexOf("ln"));
-  expect(events.indexOf("ln")).toBeLessThan(events.indexOf("start"));
-});
+it.for([true, false, undefined])(
+  "ignores enabled=%s for Quadlets while still checking active state",
+  async (enabled, { expect }) => {
+    const { ctx, host } = fakeContext({ existing: true });
+    const spec = { ...ownedSpec, enabled };
+    if (enabled !== true) {
+      host.links.push({
+        path: "/etc/systemd/system/multi-user.target.wants/httpbin.service",
+        target: "/run/systemd/generator/httpbin.service",
+        identity: "1:3:1",
+      });
+    }
+    const links = [...host.links];
+    host.fail = "scan-links";
+    const result = await routes.apply(ctx, { spec });
+    expect(result).toMatchObject({ changed: false, action: null });
+    expect(host).toMatchObject({ active: true, file: "1:2:1", links });
+    await expect(routes.refresh(ctx, { spec })).resolves.toMatchObject({
+      converged: true,
+    });
+    host.active = false;
+    await expect(routes.refresh(ctx, { spec })).resolves.toMatchObject({
+      converged: false,
+    });
+  },
+);
 
-it("unit refresh includes declared enablement and active state", async ({
+it("applies and observes native enablement only when declared", async ({
   expect,
 }) => {
-  const { ctx, host } = fakeContext();
+  const { ctx, host } = fakeContext({ key: "storage.service" });
   await routes.apply(ctx, { spec: ownedSpec });
   await expect(routes.refresh(ctx, { spec: ownedSpec })).resolves.toMatchObject(
-    { converged: true },
+    { converged: true, observed: { serviceState: { enabled: "enabled" } } },
   );
-  host.links = [];
-  host.active = false;
-  await expect(routes.refresh(ctx, { spec: ownedSpec })).resolves.toMatchObject(
-    { converged: false },
-  );
+
+  const unmanaged = { ...ownedSpec, enabled: undefined };
+  await routes.apply(ctx, { spec: unmanaged });
+  const disabled = { ...ownedSpec, enabled: false };
+  await expect(routes.refresh(ctx, { spec: disabled })).resolves.toMatchObject({
+    converged: false,
+  });
+
+  await routes.apply(ctx, { spec: disabled });
+  expect(host.links).toEqual([]);
+  await expect(routes.refresh(ctx, { spec: disabled })).resolves.toMatchObject({
+    converged: true,
+    observed: { serviceState: { enabled: "disabled", active: "active" } },
+  });
 });
 
 it("unit snapshots redact content and sanitize nested apply failures", async ({
@@ -503,7 +525,7 @@ it("preserves a pre-existing source and refuses changed source and link identiti
     routes.destroyManaged(existing.ctx, unowned.request),
   ).resolves.toMatchObject({ outcome: "blocked" });
 
-  const { ctx, host, events } = fakeContext();
+  const { ctx, host, events } = fakeContext({ key: "storage.service" });
   const { request } = await claimUnit(ctx);
   const source = host.file;
   host.file = "1:9:9";
@@ -527,6 +549,79 @@ it("preserves a pre-existing source and refuses changed source and link identiti
   });
   expect(events).not.toContain("stop");
   expect(events).not.toContain("remove");
+});
+
+it("keeps a recorded legacy Quadlet link bound across reconcile", async ({
+  expect,
+}) => {
+  const { ctx, host } = fakeContext();
+  const { request } = await claimUnit(ctx);
+  const { source, service, fragment } = resolveUnit(ctx.key);
+  const link = {
+    path: `/etc/systemd/system/multi-user.target.wants/${service}`,
+    target: fragment,
+    identity: "1:3:1",
+  };
+  ctx.set("resource/ownership", {
+    target: request.target,
+    version: request.version,
+    claim: {
+      owner,
+      phase: "reconciled",
+      protected: false,
+      binding: {
+        kind: "owned",
+        destroySpec: {
+          source,
+          service,
+          fragment,
+          ssh: "athena",
+          identity: host.file,
+          links: [link],
+        },
+      },
+    },
+  });
+  host.links = [link];
+  const { claim } = await routes.applyManaged(ctx, {
+    owner,
+    expectedVersion: request.version,
+    input: { spec: { ...ownedSpec, enabled: false } },
+  });
+  const retire = { ...request, version: claim.version };
+  host.links = [{ ...link, identity: "1:3:2" }];
+  await expect(routes.destroyManaged(ctx, retire)).resolves.toMatchObject({
+    outcome: "blocked",
+    reason: expect.stringMatching(/changed enablement link/),
+  });
+  host.links = [link];
+  await expect(routes.destroyManaged(ctx, retire)).resolves.toMatchObject({
+    outcome: "removed",
+  });
+  expect(host.links).toEqual([]);
+});
+
+it("refuses to retire a standalone Quadlet with an unbound persistent link", async ({
+  expect,
+}) => {
+  const { ctx, host } = fakeContext();
+  await routes.apply(ctx, { spec: ownedSpec });
+  const { service, fragment } = resolveUnit(ctx.key);
+  const link = {
+    path: `/etc/systemd/system/multi-user.target.wants/${service}`,
+    target: fragment,
+    identity: "1:3:1",
+  };
+  host.links = [link];
+  await expect(routes.destroy(ctx, { spec: ownedSpec })).rejects.toThrow(
+    /unowned or changed enablement link/,
+  );
+  expect(host).toMatchObject({ active: true, links: [link] });
+  host.links = [];
+  await expect(routes.destroy(ctx, { spec: ownedSpec })).resolves.toEqual({
+    destroyed: true,
+  });
+  expect(host).toMatchObject({ loaded: false, file: null });
 });
 
 it("retains default source protection on later apply", async ({ expect }) => {
@@ -567,7 +662,6 @@ it("does not adopt a pre-existing runtime network and keeps standalone apply unc
   );
   expect(host.network.marker).toBe("c".repeat(64));
   expect(events).not.toContain("start");
-  expect(events).not.toContain("ln");
   expect(await routes.ownershipStatus(ctx)).toMatchObject({
     binding: "unknown",
     phase: "provisional",

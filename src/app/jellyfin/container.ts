@@ -9,7 +9,6 @@ export function container(clientId: string): SystemdUnitResource {
     key: "jellyfin.container",
     spec: {
       ssh: "athena",
-      enabled: true,
       state: "running",
       preventDestroy: true,
       content: `[Unit]

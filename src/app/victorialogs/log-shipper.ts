@@ -4,7 +4,6 @@ export const logShipper: SystemdUnitResource = {
   key: "log-shipper.container",
   spec: {
     ssh: "athena",
-    enabled: true,
     state: "running",
     preventDestroy: true,
     content: `[Unit]

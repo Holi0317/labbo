@@ -2,7 +2,6 @@ import type * as restate from "@restatedev/restate-sdk";
 import * as z from "zod";
 import { file } from "../file/service.ts";
 import { sshTarget, type SshTarget } from "../ssh/service.ts";
-import { readLinks, wantedLinks } from "./enablement.ts";
 import type { ResolvedUnit } from "./layout.ts";
 import { parseSystemctlShow } from "./properties.ts";
 import type { SystemdUnitSpec } from "./unit.ts";
@@ -97,23 +96,12 @@ export async function observeUnit(
           .objectClient(file, layout.source)
           .refresh({ spec: fileSpec(spec, spec.content) });
   const running = await showUnit(exec, layout.service);
-  let enablementMatch = true;
-  if (spec.enabled !== undefined) {
-    if (layout.kind === "quadlet") {
-      const links = await readLinks(exec, layout);
-      enablementMatch = wantedLinks(layout, spec.content).every((path) => {
-        const link = links.find((item) => item.path === path);
-        return spec.enabled
-          ? link?.target === layout.fragment
-          : link === undefined;
-      });
-    } else {
-      const enabled =
-        running?.enabled === "enabled" ||
-        running?.enabled === "enabled-runtime";
-      enablementMatch = enabled === spec.enabled;
-    }
-  }
+  const enabled =
+    running?.enabled === "enabled" || running?.enabled === "enabled-runtime";
+  const enablementMatch =
+    layout.kind === "quadlet" ||
+    spec.enabled === undefined ||
+    enabled === spec.enabled;
   const sourceIdentity = source?.observed.identity ?? null;
   const contentMatch = source?.converged ?? false;
   return {

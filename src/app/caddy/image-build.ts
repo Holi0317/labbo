@@ -7,7 +7,6 @@ export const imageBuild: SystemdUnitResource = {
   key: "caddy-cloudflare-ddns.build",
   spec: {
     ssh: "athena",
-    enabled: true,
     preventDestroy: true,
     content: `[Unit]
 Description=Build Caddy with Cloudflare DNS and Dynamic DNS modules

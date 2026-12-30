@@ -4,7 +4,6 @@ export const login: SystemdUnitResource = {
   key: "zitadel-login.container",
   spec: {
     ssh: "athena",
-    enabled: true,
     state: "running",
     preventDestroy: true,
     content: `[Unit]

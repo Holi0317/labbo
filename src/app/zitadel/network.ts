@@ -8,7 +8,6 @@ export const network: SystemdUnitResource = {
   key: "zitadel.network",
   spec: {
     ssh: "athena",
-    enabled: true,
     state: "running",
     preventDestroy: true,
     content: `[Network]
@@ -16,6 +15,9 @@ Driver=bridge
 Subnet=172.32.0.0/16
 Gateway=172.32.0.1
 Label=app=zitadel
+
+[Install]
+WantedBy=default.target
 `,
   },
 };

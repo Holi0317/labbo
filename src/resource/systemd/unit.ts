@@ -11,7 +11,6 @@ import {
   matchesLinks,
   readLinks,
   setEnablement,
-  wantedLinks,
   type Link,
 } from "./enablement.ts";
 import { resolveUnit, UnitNameSchema } from "./layout.ts";
@@ -42,7 +41,13 @@ export const SystemdUnitSpecSchema = z.strictObject({
   ssh: SshProfileNameSchema.optional(),
   /** systemctl target; default derives from the key per generator mapping. */
   serviceUnit: z.string().optional(),
-  /** Desired systemd enablement; undefined leaves enablement unmanaged. */
+  /**
+   * Manage unit enablement.
+   *
+   * For quadlet units: This field has no effect and should leave as undefined.
+   * To "enable" an unit, use `[Install]` section instead.
+   * See https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html#enabling-unit-files
+   */
   enabled: z.boolean().optional(),
   /** Desired process state; undefined leaves active state unmanaged. */
   state: z.enum(["running", "stopped"]).optional(),
@@ -122,10 +127,6 @@ export const systemdUnit = defineModel({
         managedBinding === undefined
           ? undefined
           : UnitDestroySpecSchema.parse(managedBinding);
-      const desiredLinks =
-        layout.kind === "quadlet" && spec.enabled !== undefined
-          ? wantedLinks(layout, spec.content)
-          : undefined;
       let written;
       if (spec.content !== undefined) {
         const loaded = await showUnit(exec, layout.service);
@@ -187,15 +188,14 @@ export const systemdUnit = defineModel({
         }
       }
       const links =
-        spec.enabled === undefined
-          ? []
-          : await setEnablement(
+        layout.kind === "native" && spec.enabled !== undefined
+          ? await setEnablement(
               exec,
               layout,
               spec.enabled,
-              desiredLinks,
               written !== undefined,
-            );
+            )
+          : [];
       const stateAction =
         spec.state === undefined
           ? undefined
@@ -270,16 +270,10 @@ export const systemdUnit = defineModel({
       if (identity !== null && !observed.converged) {
         throw new TerminalError("unit source does not match the declared file");
       }
-      const declared = new Set(wantedLinks(layout, spec.content));
-      const links = (
-        await readLinks(sshTarget(ctx, spec.ssh).exec, layout)
-      ).filter(
-        (link) => declared.has(link.path) && link.target === layout.fragment,
-      );
       const result = await retireUnit(ctx, spec, {
         ...layout,
         identity,
-        links,
+        links: [],
       });
       if (result.outcome === "blocked") {
         throw new TerminalError(result.reason);

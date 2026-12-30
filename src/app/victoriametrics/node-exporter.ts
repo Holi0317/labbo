@@ -5,7 +5,6 @@ export const nodeExporter: SystemdUnitResource = {
   spec: {
     ssh: "athena",
     serviceUnit: "node-exporter.service",
-    enabled: true,
     state: "running",
     preventDestroy: true,
     content: `[Unit]

@@ -5,7 +5,6 @@ export const container: SystemdUnitResource = {
   spec: {
     ssh: "athena",
     serviceUnit: "victoriametrics.service",
-    enabled: true,
     state: "running",
     preventDestroy: true,
     content: `[Unit]

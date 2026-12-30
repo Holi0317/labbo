@@ -7,7 +7,6 @@ export const container: SystemdUnitResource = {
   key: "httpbin.container",
   spec: {
     ssh: "athena",
-    enabled: true,
     state: "running",
     preventDestroy: false,
     content: `[Unit]

@@ -5,7 +5,6 @@ export const network: SystemdUnitResource = {
   spec: {
     ssh: "athena",
     serviceUnit: "metrics-network.service",
-    enabled: true,
     state: "running",
     preventDestroy: true,
     content: `[Network]
@@ -13,6 +12,9 @@ Driver=bridge
 Subnet=172.29.0.0/16
 Gateway=172.29.0.1
 Label=app=metrics
+
+[Install]
+WantedBy=default.target
 `,
   },
 };

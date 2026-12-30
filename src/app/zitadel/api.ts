@@ -9,7 +9,6 @@ export const api: SystemdUnitResource = {
   key: "zitadel-api.container",
   spec: {
     ssh: "athena",
-    enabled: true,
     state: "running",
     preventDestroy: true,
     secretReferences: {

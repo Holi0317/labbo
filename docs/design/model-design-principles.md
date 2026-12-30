@@ -35,8 +35,9 @@ observes. Reconciliation runs on demand, not continuously: `refresh` reports
 drift, and a subsequent `apply` can correct it.
 
 Put lasting intent in the Zod `spec` and one-off controls in method arguments.
-Omitting `enabled` leaves enablement unmanaged; `enabled: false` requests a
-change. `state: "running"` does not restart an active service. For example,
+For a native systemd unit, omitting `enabled` leaves enablement unmanaged;
+`enabled: false` requests disablement.
+`state: "running"` does not restart an active service. For example,
 [bootstrap](../../src/app/machine/bootstrap.ts) explicitly restarts journald
 because its drop-in can change independently of its unit file.
 
@@ -116,6 +117,24 @@ depends on `ingress-network.service` in
 data or credentials. Even owning a network source isn't enough to retire the
 Podman network: the [host-side helper](../../src/resource/systemd/quadlet-network.py)
 checks its creation identity, installed declarations and live consumers.
+
+For Quadlets, `enabled` is ignored. Use `WantedBy=` in `[Install]` to start
+them at boot; the [Podman generator applies the section][quadlet-install].
+`state` still controls the service's current process state.
+
+Before upgrading a worker that creates persistent Quadlet links, set
+`enabled: false` on every Quadlet and converge once with the old worker.
+Keep the same `WantedBy=` targets for that pass so it can find the old links.
+If a Quadlet relied on the old implicit `default.target` link, add it
+explicitly to `[Install]`. Verify the old links under `/etc/systemd/system`
+are gone and the expected links under `/run/systemd/generator` exist before
+switching workers. Then omit `enabled` from the Quadlet declarations.
+
+Managed retirement still checks recorded link identities. Standalone
+retirement refuses units with persistent enablement links it cannot prove it
+owns.
+
+[quadlet-install]: https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html#enabling-unit-files
 
 ### Moving a declaration
 

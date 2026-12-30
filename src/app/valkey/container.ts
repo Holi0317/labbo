@@ -8,7 +8,6 @@ export const container: SystemdUnitResource = {
   key: "valkey.container",
   spec: {
     ssh: "athena",
-    enabled: true,
     state: "running",
     preventDestroy: true,
     secretReferences: {

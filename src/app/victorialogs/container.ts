@@ -4,7 +4,6 @@ export const container: SystemdUnitResource = {
   key: "victoria-logs.container",
   spec: {
     ssh: "athena",
-    enabled: true,
     state: "running",
     preventDestroy: true,
     content: `[Unit]

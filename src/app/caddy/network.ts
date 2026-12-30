@@ -5,7 +5,6 @@ export const network: SystemdUnitResource = {
   spec: {
     ssh: "athena",
     serviceUnit: "ingress-network.service",
-    enabled: true,
     state: "running",
     preventDestroy: true,
     content: `[Network]
@@ -14,6 +13,9 @@ IPv6=true
 Subnet=172.31.0.0/16
 Gateway=172.31.0.1
 Label=app=ingress
+
+[Install]
+WantedBy=default.target
 `,
   },
 };
