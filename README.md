@@ -84,4 +84,4 @@ an object's stored state. None undoes remote changes.
 - [Model lifecycle and ownership](docs/design/model-design-principles.md)
 - [Remote execution and worker changes](docs/design/remote-execution.md)
 - [Ingress](docs/design/ingress.md) and [Zitadel](docs/design/zitadel.md)
-- [Secret store](docs/design/secret-store.md)
+- [Secret store](docs/design/secret-store.md) and [templates](docs/design/secret-store.md#templates)

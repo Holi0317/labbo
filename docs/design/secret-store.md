@@ -67,6 +67,44 @@ stop affected consumers, remove the old host secret once unused, then let
 the owning workflow create the missing copy and recreate consumers. Do not
 substitute a new host secret ID behind an existing ownership binding.
 
+## Templates
+
+Use `{{secret:name}}` to insert a secret into text. `name` is a local alias,
+not a vault item name. Map it to a logical secret reference in
+`secretReferences`. For example, the
+[Storage Box credentials file](../../src/app/machine/storage-credentials.ts)
+uses this shape in its `File` spec:
+
+```ts
+const spec = {
+  owner: "0",
+  group: "0",
+  mode: "0600",
+  content: "username={{secret:user}}\npassword={{secret:password}}\n",
+  secretReferences: {
+    user: "hetzner/storagebox/user",
+    password: "hetzner/storagebox/password",
+  },
+};
+```
+
+Models should document which field would get templated.
+
+### Syntax
+
+The [renderer](../../src/template/render.ts) only recognizes `{{secret:name}}`.
+Names are case-sensitive and contain one or more ASCII letters, digits, dots,
+underscores or hyphens. There are no spaces in a placeholder; for example,
+`{{ secret:user }}` and `{{secret:storagebox/user}}` are left as literal text.
+Every recognized name must have a binding or rendering fails. Unused bindings
+are not resolved. Each name is resolved once per render, even if it appears
+more than once.
+
+Values are inserted verbatim, including newlines. There is no quoting,
+escaping, trimming or second pass over the inserted values. Use this only
+where the value is already safe for the destination format; the renderer
+does not escape YAML, shell text, or URL components.
+
 ## Proposed: generated inputs
 
 For an ordinary workflow-generated password, generate only when the destination

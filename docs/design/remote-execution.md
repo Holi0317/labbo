@@ -82,9 +82,8 @@ await target.pipeExec({
 ```
 
 `stripNewlines` removes every CR and LF from a single secret; omit it to
-preserve the value. For text, use `stdin: { text, secretReferences? }`.
-Both `text` and `writeFile`'s `content` support `{{secret:name}}` placeholders
-bound by `secretReferences`. Template separators and newlines are preserved.
+preserve the value. To combine text and secrets in `pipeExec` stdin or
+`writeFile` content, use [secret templates](secret-store.md#templates).
 
 `Ssh` resolves references inside the activity that consumes them. For
 secret-bearing `pipeExec`, it discards stderr and nonzero-exit stdout,
