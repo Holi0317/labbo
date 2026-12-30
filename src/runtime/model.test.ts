@@ -433,8 +433,9 @@ function managedFixture() {
         remote.applies++;
         const created = remote.id === null;
         remote.id ??= remote.applies;
-        if (remote.failApply)
+        if (remote.failApply) {
           throw new TerminalError(`apply failed: ${spec.content}`);
+        }
         return { created };
       },
     },
@@ -470,12 +471,18 @@ function managedFixture() {
           : { kind: "unknown" };
       },
       destroy: async ({ spec }) => {
-        if (remote.id === null) return { outcome: "alreadyAbsent" };
-        if (remote.id !== spec.id)
+        if (remote.id === null) {
+          return { outcome: "alreadyAbsent" };
+        }
+        if (remote.id !== spec.id) {
           return { outcome: "blocked", reason: "incarnation changed" };
-        if (remote.inUse)
+        }
+        if (remote.inUse) {
           return { outcome: "blocked", reason: "consumer still attached" };
-        if (remote.failRemove) throw new TerminalError("remote removal failed");
+        }
+        if (remote.failRemove) {
+          throw new TerminalError("remote removal failed");
+        }
         remote.id = null;
         remote.removes++;
         return { outcome: "removed" };
@@ -674,7 +681,9 @@ it.for(["removed", "alreadyAbsent"] as const)(
   async (outcome, { expect }) => {
     const { ctx, model, remote, spec, request, apply } = managedFixture();
     await apply(null);
-    if (outcome === "alreadyAbsent") remote.id = null;
+    if (outcome === "alreadyAbsent") {
+      remote.id = null;
+    }
     const receipt = await model.destroyManaged(ctx, request);
     expect(receipt).toEqual({ ...request, outcome, action: "destroy" });
     expect(await model.status(ctx)).toBeNull();

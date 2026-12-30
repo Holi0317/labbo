@@ -64,7 +64,9 @@ export async function inspectConfig(
   path: string,
 ): Promise<Artifact | null> {
   const identity = await identifyFile(ctx, path, base);
-  if (identity === null) return null;
+  if (identity === null) {
+    return null;
+  }
   const result = await sshTarget(ctx, base.ssh).exec({
     run: { argv: ["sha256sum", "--", path] },
   });
@@ -102,8 +104,12 @@ export async function caddyRunning(
   const status = parseSystemctlShow(result.stdout, CaddyUnitPropertiesSchema);
   if (status.success) {
     const { LoadState: load, ActiveState: active } = status.data;
-    if (active !== "active") return false;
-    if (load === "loaded") return true;
+    if (active !== "active") {
+      return false;
+    }
+    if (load === "loaded") {
+      return true;
+    }
   }
   throw new TerminalError(`Could not verify the state of ${base.serviceName}`);
 }
@@ -159,10 +165,11 @@ export async function withCandidate<T>(
       ssh: base.ssh,
       identity: staged.identity,
     });
-    if (cleaned.outcome === "blocked")
+    if (cleaned.outcome === "blocked") {
       throw new TerminalError(
         "Could not verify or clean up the staged Caddy candidate",
       );
+    }
   };
   let outcome: T;
   try {
@@ -186,10 +193,11 @@ export async function withCandidate<T>(
       timeoutSec: 300,
       okExitCodes: "any",
     });
-    if (result.exitCode !== 0)
+    if (result.exitCode !== 0) {
       throw new TerminalError(
         "Remote host rejected the Caddy candidate during validation",
       );
+    }
     outcome = await activate({
       path,
       digest: candidate.digest,
@@ -233,10 +241,11 @@ export async function activateConfig(
     });
   }
   await exec({ run: { argv: ["mv", "-f", "--", candidate.path, active] } });
-  if (running)
+  if (running) {
     await exec({
       run: { argv: ["systemctl", "reload", "--", base.serviceName] },
     });
+  }
   const verified = await inspectConfig(ctx, base, active);
   if (!verified || !sameMovedFile(verified, candidate)) {
     throw new TerminalError(

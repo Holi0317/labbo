@@ -60,8 +60,9 @@ export async function showUnit(exec: UnitExec, service: string) {
       FragmentPath: path,
     } = status.data;
     const fragment = path || null;
-    if (load === "not-found" && active === "inactive" && fragment === null)
+    if (load === "not-found" && active === "inactive" && fragment === null) {
       return null;
+    }
     if (result.exitCode === 0 && id && path !== undefined) {
       return { id, load, active, enabled: enabled || null, fragment };
     }

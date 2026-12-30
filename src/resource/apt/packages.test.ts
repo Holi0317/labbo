@@ -23,7 +23,9 @@ function fakeContext(...outputs: string[][]) {
         exec: async (input: ScriptCall) => {
           scripts.push(input);
           const output = outputs[scripts.length - 1];
-          if (!output) throw new Error("Unexpected package command");
+          if (!output) {
+            throw new Error("Unexpected package command");
+          }
           return {
             host: "athena.example",
             stdout: output.join("\n"),

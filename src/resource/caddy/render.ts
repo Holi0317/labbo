@@ -192,11 +192,15 @@ function renderPublicSite(
   site: Inventory["sites"][number],
   listener: "http" | "https",
 ): CaddyHandler | null {
-  if (!site.enabled || site.public === undefined) return null;
+  if (!site.enabled || site.public === undefined) {
+    return null;
+  }
 
   const exposure = site.public;
   const tlsEnabled = exposure.tls !== "off";
-  if (listener === "https" && !tlsEnabled) return null;
+  if (listener === "https" && !tlsEnabled) {
+    return null;
+  }
   if (listener === "http" && tlsEnabled) {
     return {
       match: [{ host: [exposure.host] }],
@@ -219,14 +223,18 @@ function renderPublicSite(
 function renderTailnetSite(
   site: Inventory["sites"][number],
 ): CaddyHandler | null {
-  if (!site.enabled || site.tailnet === undefined) return null;
+  if (!site.enabled || site.tailnet === undefined) {
+    return null;
+  }
   return renderExposure(site.tailnet.host, site.tailnet);
 }
 
 function renderTailnetRedirectSite(
   site: Inventory["sites"][number],
 ): CaddyHandler | null {
-  if (!site.enabled || site.tailnet === undefined) return null;
+  if (!site.enabled || site.tailnet === undefined) {
+    return null;
+  }
 
   return {
     match: [{ host: [site.tailnet.host] }],
@@ -246,11 +254,15 @@ function renderTailnetRedirectSite(
 function renderTailnetBareNameRedirectSite(
   site: Inventory["sites"][number],
 ): CaddyHandler | null {
-  if (!site.enabled || site.tailnet === undefined) return null;
+  if (!site.enabled || site.tailnet === undefined) {
+    return null;
+  }
 
   const host = site.tailnet.host;
   const bareName = host.split(".")[0];
-  if (bareName === host) return null;
+  if (bareName === host) {
+    return null;
+  }
 
   return {
     match: [{ host: [bareName] }],

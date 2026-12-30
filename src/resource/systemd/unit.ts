@@ -178,10 +178,13 @@ export const systemdUnit = defineModel({
           layout,
           written.identity,
         );
-        if ("blocked" in prepared) throw new TerminalError(prepared.blocked);
+        if ("blocked" in prepared) {
+          throw new TerminalError(prepared.blocked);
+        }
         expectedNetwork = networkProof(prepared);
-        if (!expectedNetwork)
+        if (!expectedNetwork) {
           throw new Error("could not verify creation of the Quadlet network");
+        }
       }
       const links =
         spec.enabled === undefined
@@ -220,8 +223,9 @@ export const systemdUnit = defineModel({
         const observed = networkProof(
           await networkOperation(exec, "inspect", layout, written.identity),
         );
-        if (!sameNetwork(observed, expectedNetwork))
+        if (!sameNetwork(observed, expectedNetwork)) {
           throw new Error("could not verify the Quadlet network after apply");
+        }
         network = expectedNetwork;
       }
       return {
@@ -256,7 +260,9 @@ export const systemdUnit = defineModel({
       }
       const layout = resolveUnit(key, spec.serviceUnit);
       const reason = unsupportedRetirement(layout);
-      if (reason) throw new TerminalError(reason);
+      if (reason) {
+        throw new TerminalError(reason);
+      }
       const observed = await ctx.objectClient(file, layout.source).refresh({
         spec: fileSpec(spec, spec.content),
       });
@@ -275,7 +281,9 @@ export const systemdUnit = defineModel({
         identity,
         links,
       });
-      if (result.outcome === "blocked") throw new TerminalError(result.reason);
+      if (result.outcome === "blocked") {
+        throw new TerminalError(result.reason);
+      }
       return { destroyed: true };
     },
   },
@@ -301,7 +309,7 @@ export const systemdUnit = defineModel({
         throw new TerminalError("unit source incarnation changed");
       }
       const { exec } = sshTarget(ctx, spec.ssh);
-      if (destroySpec.network)
+      if (destroySpec.network) {
         requireNetworkCheck(
           await networkOperation(
             exec,
@@ -311,6 +319,7 @@ export const systemdUnit = defineModel({
             destroySpec.network,
           ),
         );
+      }
       if (spec.content === undefined) {
         const loaded = await showUnit(exec, layout.service);
         if (
@@ -331,26 +340,35 @@ export const systemdUnit = defineModel({
       }
     },
     bind: ({ key, spec, applied, refreshed, previous }) => {
-      if (spec.content === undefined) return { kind: "external" };
-      if (!applied.artifacts) return { kind: "unknown" };
+      if (spec.content === undefined) {
+        return { kind: "external" };
+      }
+      if (!applied.artifacts) {
+        return { kind: "unknown" };
+      }
       const { created, ...artifacts } = applied.artifacts;
       if (
         !artifacts.network &&
         resolveUnit(key, spec.serviceUnit).type === "network"
-      )
+      ) {
         return { kind: "unknown" };
+      }
       if (
         artifacts.identity !== refreshed.observed.sourceIdentity ||
         artifacts.fragment !== refreshed.observed.fragment ||
         (!created && previous.kind !== "owned")
-      )
+      ) {
         return { kind: "unknown" };
+      }
       const links = new Map<string, Link>();
       if (previous.kind === "owned") {
-        for (const link of previous.destroySpec.links)
+        for (const link of previous.destroySpec.links) {
           links.set(link.path, link);
+        }
       }
-      for (const link of artifacts.links) links.set(link.path, link);
+      for (const link of artifacts.links) {
+        links.set(link.path, link);
+      }
       return {
         kind: "owned",
         destroySpec: { ...artifacts, links: [...links.values()] },

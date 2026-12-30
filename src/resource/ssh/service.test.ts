@@ -88,7 +88,9 @@ function handlerKind(handler: unknown): number {
   const marker = Object.getOwnPropertySymbols(handler as object).find(
     (symbol) => symbol.description === "Handler",
   );
-  if (!marker) throw new Error("the handler carries no concurrency marker");
+  if (!marker) {
+    throw new Error("the handler carries no concurrency marker");
+  }
   const kind = (handler as Record<symbol, { kind: number }>)[marker].kind;
   return kind;
 }

@@ -138,7 +138,9 @@ export function sqlLiteral(value: string): string {
 }
 
 function parseResponseBody(text: string): unknown {
-  if (text.length === 0) return null;
+  if (text.length === 0) {
+    return null;
+  }
   try {
     return JSON.parse(text) as unknown;
   } catch {
@@ -147,8 +149,12 @@ function parseResponseBody(text: string): unknown {
 }
 
 function errorDetail(value: unknown): string {
-  if (typeof value === "string") return value;
+  if (typeof value === "string") {
+    return value;
+  }
   const parsed = ErrorBodySchema.safeParse(value);
-  if (parsed.success) return parsed.data.message;
+  if (parsed.success) {
+    return parsed.data.message;
+  }
   return JSON.stringify(value) ?? String(value);
 }

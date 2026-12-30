@@ -11,7 +11,9 @@ export async function resolveSecretTemplate(
       [...content.matchAll(SECRET_PLACEHOLDER)].map((match) => match[1]),
     ),
   ];
-  if (names.length === 0) return content;
+  if (names.length === 0) {
+    return content;
+  }
   const values = new Map<string, string>();
   for (const name of names) {
     if (!Object.hasOwn(references, name)) {

@@ -8,7 +8,9 @@ import type { Inventory } from "./schema.ts";
 export function services(inventory: Inventory) {
   return new Map(
     inventory.sites.flatMap((site) => {
-      if (!site.enabled || !site.tailnet) return [];
+      if (!site.enabled || !site.tailnet) {
+        return [];
+      }
       const host = site.tailnet.host.toLowerCase();
       return [[`svc:${host.split(".", 1)[0]}`, host] as const];
     }),
@@ -82,41 +84,50 @@ function livePorts(
   service: string,
   host: string,
 ): Set<string> {
-  if (!state.services.has(service)) return new Set();
+  if (!state.services.has(service)) {
+    return new Set();
+  }
   const parsed = ServeServiceSchema.safeParse(state.services.get(service));
   const conflict = () =>
     new TerminalError(
       `Unexpected Tailscale Serve configuration for ${service}`,
     );
-  if (!parsed.success) throw conflict();
+  if (!parsed.success) {
+    throw conflict();
+  }
   const { TCP = {}, Web = {} } = parsed.data;
   const present = new Set<string>();
   for (const { front, flag, backend } of endpoints) {
     const listener = TCP[front];
     const web = Web[`${host}:${front}`];
-    if (!listener && !web) continue;
+    if (!listener && !web) {
+      continue;
+    }
     if (
       !listener ||
       Object.keys(listener).length !== 1 ||
       listener[flag] !== true ||
       !web ||
       Object.keys(web.Handlers).length !== 1
-    )
+    ) {
       throw conflict();
+    }
     const root = web.Handlers["/"];
     if (
       !root ||
       Object.keys(root).length !== 1 ||
       root.Proxy !== `http://${backend}`
-    )
+    ) {
       throw conflict();
+    }
     present.add(front);
   }
   if (
     present.size !== Object.keys(TCP).length ||
     present.size !== Object.keys(Web).length
-  )
+  ) {
     throw conflict();
+  }
   return present;
 }
 
@@ -126,14 +137,17 @@ export function serveMatches(
   removed: Services = new Map(),
 ) {
   for (const name of removed.keys()) {
-    if (state.services.has(name) || state.advertised.has(name)) return false;
+    if (state.services.has(name) || state.advertised.has(name)) {
+      return false;
+    }
   }
   for (const [name, host] of want) {
     if (
       !state.advertised.has(name) ||
       livePorts(state, name, host).size !== endpoints.length
-    )
+    ) {
       return false;
+    }
   }
   return true;
 }
@@ -174,10 +188,12 @@ export async function withdrawServe(
 ) {
   for (const [name, host] of removed) {
     livePorts(state, name, host);
-    if (state.advertised.has(name))
+    if (state.advertised.has(name)) {
       await exec({ run: { argv: ["tailscale", "serve", "drain", name] } });
-    if (state.services.has(name))
+    }
+    if (state.services.has(name)) {
       await exec({ run: { argv: ["tailscale", "serve", "clear", name] } });
+    }
   }
 }
 
@@ -199,11 +215,13 @@ export async function publishServe(
   for (const [name, host] of desired) {
     const live = livePorts(state, name, host);
     for (const endpoint of endpoints) {
-      if (!live.has(endpoint.front))
+      if (!live.has(endpoint.front)) {
         await exec({ run: { argv: publishCommand(name, endpoint) } });
+      }
     }
-    if (!state.advertised.has(name))
+    if (!state.advertised.has(name)) {
       await exec({ run: { argv: ["tailscale", "serve", "advertise", name] } });
+    }
   }
 }
 

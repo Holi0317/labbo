@@ -86,7 +86,9 @@ const AclUserSchema = z.strictObject({
 export type AclUser = z.infer<typeof AclUserSchema>;
 
 function sameRules(actual: string[], desired: string[]): boolean {
-  if (actual.length !== desired.length) return false;
+  if (actual.length !== desired.length) {
+    return false;
+  }
   const sortedDesired = desired.toSorted();
   return actual
     .toSorted()
@@ -108,7 +110,9 @@ export function aclSetUserDirectives(
   const wantsPassword = desired.secretRef !== undefined;
   if (observed === null) {
     rules.push(desired.enabled ? "on" : "off");
-    if (!wantsPassword) rules.push("nopass");
+    if (!wantsPassword) {
+      rules.push("nopass");
+    }
     rules.push(
       ...desired.keyPatterns,
       ...desired.channelPatterns,
@@ -126,7 +130,9 @@ export function aclSetUserDirectives(
     : observed.passwordCount > 0 || !observed.nopass;
   if (passwordDrift) {
     rules.push("resetpass");
-    if (!wantsPassword) rules.push("nopass");
+    if (!wantsPassword) {
+      rules.push("nopass");
+    }
   }
   if (!sameRules(observed.keys, desired.keyPatterns)) {
     rules.push("resetkeys", ...desired.keyPatterns);
@@ -137,7 +143,9 @@ export function aclSetUserDirectives(
   if (!sameRules(observed.commands, desired.commands)) {
     rules.push("-@all", ...desired.commands);
   }
-  if (observed.hasSelectors) rules.push("clearselectors");
+  if (observed.hasSelectors) {
+    rules.push("clearselectors");
+  }
   return { rules, updatePassword: wantsPassword && passwordDrift };
 }
 
@@ -230,9 +238,13 @@ export async function execAcl(
       },
       timeoutSec: target.timeoutSeconds,
     });
-    if (result.exitCode === 0) return result.stdout;
+    if (result.exitCode === 0) {
+      return result.stdout;
+    }
   } catch (error) {
-    if (error instanceof TerminalError) throw new TerminalError(message);
+    if (error instanceof TerminalError) {
+      throw new TerminalError(message);
+    }
   }
   throw new Error(message);
 }

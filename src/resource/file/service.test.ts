@@ -73,9 +73,12 @@ function fakeContext(
           const { ACTION, IDENTITY } = scriptEnv(request);
           operations.push(ACTION);
           if (ACTION === "remove") {
-            if (options.removeError) throw new Error("remote removal failed");
-            if (!digest)
+            if (options.removeError) {
+              throw new Error("remote removal failed");
+            }
+            if (!digest) {
               return { stdout: JSON.stringify({ outcome: "alreadyAbsent" }) };
+            }
             if (IDENTITY !== `1:2:${version}`) {
               return {
                 stdout: JSON.stringify({
@@ -88,7 +91,9 @@ function fakeContext(
             return { stdout: JSON.stringify({ outcome: "removed" }) };
           }
           remoteReads += 1;
-          if (options.probeError) throw new Error("remote inspection failed");
+          if (options.probeError) {
+            throw new Error("remote inspection failed");
+          }
           return {
             stdout: JSON.stringify({
               file: digest
@@ -106,8 +111,9 @@ function fakeContext(
           assert(IDENTITY).toBe(digest ? `1:2:${version}` : "");
           operations.push(ACTION);
           writes.push({ content, mode: MODE, owner: OWNER, group: GROUP });
-          if (options.writeError)
+          if (options.writeError) {
             throw new Error(`upload failed while sending ${content}`);
+          }
           digest = sha256(content);
           metadata = { mode: MODE, owner: OWNER, group: GROUP };
           await options.afterWrite?.();
@@ -484,8 +490,9 @@ it("the remote helper rejects aliases and symlinks and verifies exact removal", 
       input,
       encoding: "utf8",
     });
-    if (result.status !== 0)
+    if (result.status !== 0) {
       throw new Error(result.stderr, { cause: result.error });
+    }
     return JSON.parse(result.stdout);
   };
   try {

@@ -66,7 +66,9 @@ export async function networkOperation(
     timeoutSec: 120,
   });
   const checked = NetworkResultSchema.parse(JSON.parse(result.stdout));
-  if ("error" in checked) throw new Error(checked.error);
+  if ("error" in checked) {
+    throw new Error(checked.error);
+  }
   return checked;
 }
 
@@ -89,7 +91,10 @@ export function sameNetwork(
 }
 
 export function requireNetworkCheck(result: NetworkResult) {
-  if ("blocked" in result) throw new TerminalError(result.blocked);
-  if (!("ok" in result))
+  if ("blocked" in result) {
+    throw new TerminalError(result.blocked);
+  }
+  if (!("ok" in result)) {
     throw new Error("could not verify Quadlet network state");
+  }
 }

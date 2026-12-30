@@ -20,6 +20,8 @@ export function parseUnblockedResult<T extends z.ZodType>(
 ): z.output<T> {
   const result: unknown = JSON.parse(stdout);
   const blocked = RemoteBlockedResultSchema.safeParse(result);
-  if (blocked.success) throw new TerminalError(blocked.data.reason);
+  if (blocked.success) {
+    throw new TerminalError(blocked.data.reason);
+  }
   return schema.parse(result);
 }

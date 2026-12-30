@@ -107,8 +107,9 @@ async function destinationItem(ref: string) {
       "--format=json",
     ]),
   ).filter((item) => item.title === title);
-  if (duplicate !== undefined)
+  if (duplicate !== undefined) {
     throw new Error("Ambiguous 1Password secret destination");
+  }
   return item;
 }
 
@@ -118,7 +119,9 @@ async function exists(ref: string): Promise<boolean> {
 
 async function inspect(ref: string) {
   const item = await destinationItem(ref);
-  if (item === undefined) return null;
+  if (item === undefined) {
+    return null;
+  }
   const { fields } = decode(
     ItemFieldsSchema,
     await runOp(ref, "item read", [
@@ -155,8 +158,9 @@ async function create(
   password: string,
   metadata?: SecretMetadata,
 ): Promise<void> {
-  if (await exists(ref))
+  if (await exists(ref)) {
     throw new Error("1Password secret destination already exists");
+  }
   await runOp(
     ref,
     "item creation",

@@ -42,7 +42,9 @@ function connectionError(
 export function connectionFor(profile: SshProfile): Promise<PooledConnection> {
   const target = `${profile.user}@${profile.host}:${profile.port}`;
   const cached = connections.get(target);
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
 
   const client = new Client();
   const {
@@ -54,9 +56,13 @@ export function connectionFor(profile: SshProfile): Promise<PooledConnection> {
   const connection = { client, target, dead: false };
 
   const invalidate = (error: Error): void => {
-    if (connection.dead) return;
+    if (connection.dead) {
+      return;
+    }
     connection.dead = true;
-    if (connections.get(target) === ready) connections.delete(target);
+    if (connections.get(target) === ready) {
+      connections.delete(target);
+    }
     if (!settled) {
       settled = true;
       reject(connectionError(target, profile.connectTimeoutSec, error));
@@ -64,7 +70,9 @@ export function connectionFor(profile: SshProfile): Promise<PooledConnection> {
   };
 
   client.once("ready", () => {
-    if (connection.dead) return;
+    if (connection.dead) {
+      return;
+    }
     settled = true;
     resolve(connection);
   });
@@ -102,7 +110,9 @@ export async function withConnection<T>(
     try {
       return await operation(connection);
     } catch (error) {
-      if (!connection.dead || attempt === 1) throw error;
+      if (!connection.dead || attempt === 1) {
+        throw error;
+      }
     }
   }
   throw new Error("SSH operation exhausted its retry");

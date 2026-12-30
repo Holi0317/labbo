@@ -43,7 +43,9 @@ function fakeContext(...responses: string[]) {
     objectClient: () => ({
       pipeExec: async (request: PsqlRequest) => {
         const stdout = responses[calls.push(request) - 1];
-        if (stdout === undefined) throw new Error("Unexpected PostgreSQL call");
+        if (stdout === undefined) {
+          throw new Error("Unexpected PostgreSQL call");
+        }
         return { stdout };
       },
     }),

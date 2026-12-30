@@ -96,7 +96,9 @@ function fakeApi(
     (request: ZitadelApiCall, connection: ZitadelTargetInput) => {
       const effectiveOrg = connection.orgId ?? defaultOrg;
       const path = request.path.replace(/^\/management\/v1/, "");
-      if (path === "/orgs/me") return { org: { id: effectiveOrg } };
+      if (path === "/orgs/me") {
+        return { org: { id: effectiveOrg } };
+      }
       if (path === "/projects/200" && request.method === "GET") {
         return respond({ ...request, path }, connection);
       }
@@ -136,14 +138,16 @@ it("pins the credential-default organization and only binds the project it creat
   let live = false;
   const api = fakeApi((call, connection) => {
     expect(connection.orgId).toBe(org);
-    if (call.path === "/projects/_search")
+    if (call.path === "/projects/_search") {
       return { result: live ? [projectRow] : [] };
+    }
     if (call.path === "/projects" && call.method === "POST") {
       live = true;
       return { id: projectRow.id };
     }
-    if (call.path === "/projects/200" && call.method === "GET")
+    if (call.path === "/projects/200" && call.method === "GET") {
       return { project: projectRow };
+    }
     return unexpected(call);
   });
   const applied = await project.applyManaged(api.ctx, request(projectSpec));
@@ -183,7 +187,9 @@ it("pins the credential-default organization and only binds the project it creat
     claim: { target: applied.claim.target, binding: "owned" },
   });
   const current = await project.ownershipStatus(api.ctx);
-  if (current === null) throw new Error("expected the project claim to remain");
+  if (current === null) {
+    throw new Error("expected the project claim to remain");
+  }
   const calls = api.calls.mock.calls.length;
   const snapshot = await project.status(api.ctx);
   await expect(
@@ -203,9 +209,12 @@ it("pins the credential-default organization and only binds the project it creat
 it("does not adopt a changed pre-existing project and preserves standalone destroy consent", async () => {
   let live = { ...projectRow, projectRoleAssertion: false };
   const api = fakeApi((call) => {
-    if (call.path === "/projects/_search") return { result: [live] };
-    if (call.path === "/projects/200" && call.method === "GET")
+    if (call.path === "/projects/_search") {
+      return { result: [live] };
+    }
+    if (call.path === "/projects/200" && call.method === "GET") {
       return { project: live };
+    }
     if (call.path === "/projects/200" && call.method === "PUT") {
       live = {
         ...live,
@@ -213,7 +222,9 @@ it("does not adopt a changed pre-existing project and preserves standalone destr
       };
       return {};
     }
-    if (call.path === "/projects/200" && call.method === "DELETE") return {};
+    if (call.path === "/projects/200" && call.method === "DELETE") {
+      return {};
+    }
     return unexpected(call);
   });
   const spec = { ...projectSpec, orgId: org, roleAssertion: true };
@@ -244,9 +255,12 @@ it("does not adopt a changed pre-existing project and preserves standalone destr
 it("will not accept a role key as evidence of a creation without a creation timestamp", async () => {
   let live = false;
   const api = fakeApi((call) => {
-    if (call.path === "/projects/200") return { project: projectRow };
-    if (call.path === "/projects/200/roles/_search")
+    if (call.path === "/projects/200") {
+      return { project: projectRow };
+    }
+    if (call.path === "/projects/200/roles/_search") {
       return { result: live ? [roleRow] : [] };
+    }
     if (call.path === "/projects/200/roles" && call.method === "POST") {
       live = true;
       return { details: { resourceOwner: org } };
@@ -271,9 +285,13 @@ it("refuses to change a recreated role after the prior binding check succeeded",
   let live = false;
   let replacementSearch = 0;
   const api = fakeApi((call) => {
-    if (call.path === "/projects/200") return { project: projectRow };
+    if (call.path === "/projects/200") {
+      return { project: projectRow };
+    }
     if (call.path === "/projects/200/roles/_search") {
-      if (!live) return { result: [] };
+      if (!live) {
+        return { result: [] };
+      }
       return {
         result: [
           replacementSearch > 0 && --replacementSearch === 0
@@ -314,9 +332,15 @@ it("refuses to change a recreated role after the prior binding check succeeded",
 it("rejects ambiguous or delegated grants before changing role assignments", async () => {
   let matches: Json[] = [grantRow, { ...grantRow, id: "401" }];
   const api = fakeApi((call) => {
-    if (call.path === "/users/300") return { user: { id: "300" } };
-    if (call.path === "/projects/200") return { project: projectRow };
-    if (call.path === "/users/grants/_search") return { result: matches };
+    if (call.path === "/users/300") {
+      return { user: { id: "300" } };
+    }
+    if (call.path === "/projects/200") {
+      return { project: projectRow };
+    }
+    if (call.path === "/users/grants/_search") {
+      return { result: matches };
+    }
     return unexpected(call);
   });
   const spec = { ...grantSpec, roleKeys: ["editor"] };
@@ -334,10 +358,15 @@ it("rejects ambiguous or delegated grants before changing role assignments", asy
 it("does not bind a grant when search returns a different ID from the creation response", async () => {
   let live = false;
   const api = fakeApi((call) => {
-    if (call.path === "/users/300") return { user: { id: "300" } };
-    if (call.path === "/projects/200") return { project: projectRow };
-    if (call.path === "/users/grants/_search")
+    if (call.path === "/users/300") {
+      return { user: { id: "300" } };
+    }
+    if (call.path === "/projects/200") {
+      return { project: projectRow };
+    }
+    if (call.path === "/users/grants/_search") {
       return { result: live ? [grantRow] : [] };
+    }
     if (call.path === "/users/300/grants" && call.method === "POST") {
       live = true;
       return { userGrantId: "401" };
@@ -348,7 +377,9 @@ it("does not bind a grant when search returns a different ID from the creation r
     /grant incarnation/,
   );
   const current = await grant.ownershipStatus(api.ctx);
-  if (current === null) throw new Error("expected the grant claim to remain");
+  if (current === null) {
+    throw new Error("expected the grant claim to remain");
+  }
   expect(current).toMatchObject({ phase: "provisional", binding: "unknown" });
   await expect(
     grant.destroyManaged(api.ctx, retirement(current)),
@@ -364,8 +395,9 @@ it("guards OIDC project and app scope without capturing the newly issued credent
         project: { ...projectRow, details: { resourceOwner: projectOwner } },
       };
     }
-    if (call.path === "/projects/200/apps/_search")
+    if (call.path === "/projects/200/apps/_search") {
       return { result: live ? [live] : [] };
+    }
     if (call.path === "/projects/200/apps/oidc" && call.method === "POST") {
       live = {
         id: "500",
@@ -375,8 +407,9 @@ it("guards OIDC project and app scope without capturing the newly issued credent
       };
       return { appId: "500", clientSecret: "new-provider-secret" };
     }
-    if (call.path === "/projects/200/apps/500" && call.method === "GET")
+    if (call.path === "/projects/200/apps/500" && call.method === "GET") {
       return { app: live };
+    }
     return unexpected(call);
   });
   await expect(oidc.applyManaged(api.ctx, request(oidcSpec))).rejects.toThrow(
@@ -427,12 +460,17 @@ it.each(["success", "lost-response", "failed-write", "occupied"] as const)(
     );
     store.create.mockReset().mockImplementation(async () => {
       published = outcome !== "failed-write";
-      if (outcome !== "success") throw new Error("vault write failed");
+      if (outcome !== "success") {
+        throw new Error("vault write failed");
+      }
     });
     const api = fakeApi((call) => {
-      if (call.path === "/projects/200") return { project: projectRow };
-      if (call.path === "/projects/200/apps/_search")
+      if (call.path === "/projects/200") {
+        return { project: projectRow };
+      }
+      if (call.path === "/projects/200/apps/_search") {
         return { result: live ? [live] : [] };
+      }
       if (call.path === "/projects/200/apps/oidc" && call.method === "POST") {
         live = {
           id: "500",
@@ -442,7 +480,9 @@ it.each(["success", "lost-response", "failed-write", "occupied"] as const)(
         };
         return { appId: "500", clientSecret: "new-provider-secret" };
       }
-      if (call.path === "/projects/200/apps/500") return { app: live };
+      if (call.path === "/projects/200/apps/500") {
+        return { app: live };
+      }
       return unexpected(call);
     });
     const first = oidc.applyManaged(api.ctx, request(spec));

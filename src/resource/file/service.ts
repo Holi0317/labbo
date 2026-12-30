@@ -145,7 +145,9 @@ async function desiredDigest(
   content: string,
   references: FileMetadata["secretReferences"],
 ): Promise<string> {
-  if (references === undefined) return sha256(content);
+  if (references === undefined) {
+    return sha256(content);
+  }
   return await ctx.run("resolve-secret-content", async () =>
     sha256(
       await resolveSecretTemplate(content, references, (ref) =>
@@ -249,10 +251,11 @@ export const file = defineModel({
     }): Promise<FileApplyResult> => {
       const before = await probe(ctx, key, spec);
       const identity = before?.identity ?? null;
-      if (createOnly && before)
+      if (createOnly && before) {
         throw new TerminalError(
           "file appeared after verifying handoff absence",
         );
+      }
       if (
         args.expectedIdentity !== undefined &&
         args.expectedIdentity !== identity
@@ -335,8 +338,9 @@ export const file = defineModel({
           ssh: spec.ssh,
           identity: observed.identity,
         });
-        if (result.outcome === "blocked")
+        if (result.outcome === "blocked") {
           throw new TerminalError(result.reason);
+        }
       }
       return { destroyed: true };
     },

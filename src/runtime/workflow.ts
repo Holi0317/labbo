@@ -214,8 +214,9 @@ async function readInventory(
   ctx: restate.ObjectSharedContext,
 ): Promise<Inventory> {
   const inventory = await ctx.get<Inventory>(inventoryKey);
-  if (!inventory)
+  if (!inventory) {
     throw new restate.TerminalError(`unknown workflow owner: ${ctx.key}`);
+  }
   return inventory;
 }
 
@@ -316,18 +317,22 @@ async function transferOut(ctx: restate.ObjectContext, input: unknown) {
 
 async function runOwned(ctx: restate.ObjectContext, input: unknown) {
   const execution = RunInputSchema.safeParse(input);
-  if (!execution.success)
+  if (!execution.success) {
     throw new restate.TerminalError("invalid workflow run input");
+  }
   const definition = program.get(ctx.key);
-  if (!definition)
+  if (!definition) {
     throw new restate.TerminalError(`unknown workflow: ${ctx.key}`);
+  }
   const previous = await ctx.get<Inventory>(inventoryKey);
-  if (previous?.outgoing)
+  if (previous?.outgoing) {
     await settleTransfer(ctx, previous, previous.outgoing);
-  if (previous?.handoff)
+  }
+  if (previous?.handoff) {
     throw new restate.TerminalError(
       "resume the interrupted workflow forget before applying",
     );
+  }
   if (previous?.retiring) {
     throw new restate.TerminalError(
       `resume workflow ${previous.retiring} before applying`,
@@ -388,7 +393,9 @@ async function runOwned(ctx: restate.ObjectContext, input: unknown) {
       );
       calls.push({ address, outcome });
       return outcome.map((value, failure) => {
-        if (failure) throw failure;
+        if (failure) {
+          throw failure;
+        }
         return value!.result;
       });
     },
@@ -408,10 +415,11 @@ async function runOwned(ctx: restate.ObjectContext, input: unknown) {
   try {
     result = await definition.run(scope, execution.data.input);
   } finally {
-    if (calls.length > 0)
+    if (calls.length > 0) {
       settled = await restate.RestatePromise.allSettled(
         calls.map(({ outcome }) => outcome),
       );
+    }
   }
   const applied = new Map<string, Declaration>();
   for (const [index, item] of (settled ?? []).entries()) {
@@ -433,25 +441,34 @@ async function runOwned(ctx: restate.ObjectContext, input: unknown) {
       "ownershipStatus",
       null,
     );
-    if (claim?.owner === ctx.key) return { ...address, claim };
-    if (known)
+    if (claim?.owner === ctx.key) {
+      return { ...address, claim };
+    }
+    if (known) {
       throw new restate.TerminalError(
         `${address.model}/${address.key} lost its recorded claim`,
       );
+    }
     return null;
   };
   for (const entry of state.pending) {
-    if (!applied.has(addressId(entry)))
+    if (!applied.has(addressId(entry))) {
       oldPending.push((await current(entry, true))!);
+    }
   }
   for (const entry of state.active) {
-    if (!applied.has(addressId(entry)))
+    if (!applied.has(addressId(entry))) {
       newlyMissing.push((await current(entry, true))!);
+    }
   }
   for (const [id, address] of attempted) {
-    if (applied.has(id) || tracked.has(id)) continue;
+    if (applied.has(id) || tracked.has(id)) {
+      continue;
+    }
     const discovered = await current(address, false);
-    if (discovered) newlyMissing.push(discovered);
+    if (discovered) {
+      newlyMissing.push(discovered);
+    }
   }
   const finished: Inventory = {
     generation: state.generation + 1,
@@ -472,10 +489,11 @@ async function retire(
   const parsed = (
     destroy ? DestroyInputSchema : GenerationInputSchema
   ).safeParse(input);
-  if (!parsed.success)
+  if (!parsed.success) {
     throw new restate.TerminalError(
       "an exact inventory generation is required",
     );
+  }
   if (
     destroy &&
     (!("confirm" in parsed.data) || parsed.data.confirm !== ctx.key)
@@ -485,20 +503,24 @@ async function retire(
     );
   }
   const state = await readInventory(ctx);
-  if (state.handoff)
+  if (state.handoff) {
     throw new restate.TerminalError(
       "resume the interrupted workflow forget before cleanup",
     );
-  if (parsed.data.generation !== state.generation)
+  }
+  if (parsed.data.generation !== state.generation) {
     throw new restate.TerminalError("stale workflow generation");
-  if (state.outgoing)
+  }
+  if (state.outgoing) {
     throw new restate.TerminalError(
       "reconcile the interrupted transfer before cleanup",
     );
-  if (state.incompleteRun !== null)
+  }
+  if (state.incompleteRun !== null) {
     throw new restate.TerminalError(
       "reconcile the incomplete workflow run before cleanup",
     );
+  }
   if (state.retiring === "destroy" && !destroy) {
     throw new restate.TerminalError("resume workflow destroy, not prune");
   }
@@ -549,13 +571,18 @@ async function retire(
         throw new Error("model returned a mismatched retirement receipt");
       }
       completed.push({ ...item, outcome: response.outcome });
-      if (pending) state.pending = state.pending.slice(1);
-      else state.active = state.active.slice(0, -1);
+      if (pending) {
+        state.pending = state.pending.slice(1);
+      } else {
+        state.active = state.active.slice(0, -1);
+      }
       delete state.retiring;
       state.generation++;
       ctx.set(inventoryKey, state);
     } catch (error) {
-      if (error instanceof restate.CancelledError) throw error;
+      if (error instanceof restate.CancelledError) {
+        throw error;
+      }
       // A handled provider failure retains the claim and stops this run.
       // An interruption before this checkpoint leaves the marker for retry.
       delete state.retiring;
@@ -569,14 +596,16 @@ async function retire(
 
 async function forget(ctx: restate.ObjectContext, input: unknown) {
   const parsed = HandoffInputSchema.safeParse(input);
-  if (!parsed.success)
+  if (!parsed.success) {
     throw new restate.TerminalError(
       "workflow forget requires a model, key, generation and audit reason",
     );
+  }
   const { generation, model, key, reason } = parsed.data;
   const state = await readInventory(ctx);
-  if (generation !== state.generation)
+  if (generation !== state.generation) {
     throw new restate.TerminalError("stale workflow generation");
+  }
   if (state.incompleteRun !== null || state.retiring || state.outgoing) {
     throw new restate.TerminalError(
       "reconcile the interrupted workflow operation before forgetting a resource",
@@ -595,10 +624,11 @@ async function forget(ctx: restate.ObjectContext, input: unknown) {
   const matches = (entry: Declaration) =>
     entry.model === model && entry.key === key;
   const entry = state.pending.find(matches) ?? state.active.find(matches);
-  if (!entry)
+  if (!entry) {
     throw new restate.TerminalError(
       "resource is not in this workflow's inventory",
     );
+  }
   const { target, version } = entry.claim;
   const request = { owner: ctx.key, target, version, reason };
   if (!state.handoff) {
@@ -692,10 +722,11 @@ async function applyResource(
       "resolveManagedTarget",
       input,
     );
-    if (target !== before.target)
+    if (target !== before.target) {
       throw new restate.TerminalError(
         "resource target does not match its recorded target",
       );
+    }
     before = await call<Address & TransferRequest, ClaimStatus>(
       ctx,
       { model: "WorkflowOwner", key: before.owner },
@@ -709,8 +740,9 @@ async function applyResource(
       },
     );
   }
-  if (!before && previouslyTracked)
+  if (!before && previouslyTracked) {
     throw new restate.TerminalError(`${model}/${key} lost its recorded claim`);
+  }
   return await call<unknown, ManagedOutcome<unknown>>(
     ctx,
     address,
@@ -754,10 +786,13 @@ export function defineWorkflow<
   run: (scope: WorkflowScope, input: Input) => Promise<Result>;
   adoptFrom?: readonly string[];
 }) {
-  if (program.has(name)) throw new Error(`duplicate managed workflow: ${name}`);
+  if (program.has(name)) {
+    throw new Error(`duplicate managed workflow: ${name}`);
+  }
   const sources = new Set(adoptFrom);
-  if (sources.has(name))
+  if (sources.has(name)) {
     throw new Error("adoptFrom cannot name the workflow itself");
+  }
   program.set(name, {
     run: (scope, input) => run(scope, input as Input),
     adoptFrom: sources,

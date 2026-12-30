@@ -65,7 +65,9 @@ export function modelErrorMessage(
 ): string {
   let message = error instanceof Error ? error.message : String(error);
   for (const value of sensitiveValues) {
-    if (value) message = message.replaceAll(value, "[redacted]");
+    if (value) {
+      message = message.replaceAll(value, "[redacted]");
+    }
   }
   return message;
 }
@@ -313,7 +315,9 @@ function envelopeSchema(
   spec: z.ZodType,
   args: ModelArgsSchema | undefined,
 ): z.ZodObject<any, any> {
-  if (!args) return z.strictObject({ spec });
+  if (!args) {
+    return z.strictObject({ spec });
+  }
   if ("spec" in args.shape) {
     throw new Error("Model method argument 'spec' is reserved");
   }
@@ -349,7 +353,9 @@ function parseInput<T extends z.ZodType>(
   input: unknown,
 ): z.output<T> {
   const result = schema.safeParse(input);
-  if (result.success) return result.data;
+  if (result.success) {
+    return result.data;
+  }
   const detail = result.error.issues
     .map((issue) => {
       const path = issue.path.join(".");
@@ -418,7 +424,9 @@ function toRestateHandler<
     input: unknown,
   ) => {
     const call = prepared.parse(ctx, input);
-    if (guard && method.kind !== "shared") await guard(call.ctx, call.spec);
+    if (guard && method.kind !== "shared") {
+      await guard(call.ctx, call.spec);
+    }
     return await prepared.invoke(call);
   };
 }
@@ -657,7 +665,9 @@ export function defineModel<
   const applyHandler: ExclusiveWrappedHandler = async (ctx, input) => {
     const call = apply.parse(ctx, input);
     const spec = await resolve(ctx, call.spec);
-    if (ownership) await ownership.standalone(ctx, spec);
+    if (ownership) {
+      await ownership.standalone(ctx, spec);
+    }
     return (await applyAndObserve(ctx, call, spec)).result;
   };
 
@@ -729,7 +739,9 @@ export function defineModel<
     const call = method.parse(ctx, input);
     definition.validateDestroy?.(call);
     const spec = await resolve(ctx, call.spec);
-    if (ownership) await ownership.standalone(ctx, spec);
+    if (ownership) {
+      await ownership.standalone(ctx, spec);
+    }
     const result = await method.invoke({ ...call, spec });
     ctx.clear(RESOURCE_STATE_KEY);
     return result;
@@ -756,7 +768,9 @@ export function defineModel<
         handler as SharedWrappedHandler,
       );
     }
-    if (!method.description && !method.metadata) return handler;
+    if (!method.description && !method.metadata) {
+      return handler;
+    }
     return restate.handlers.object.exclusive(options, handler);
   };
 

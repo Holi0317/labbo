@@ -100,7 +100,9 @@ export async function ensureRunner(
     installation = {};
     installations.set(connection, installation);
   }
-  if (installation.verifiedDigest === digest) return;
+  if (installation.verifiedDigest === digest) {
+    return;
+  }
 
   const digestCheck = runnerDigestCheck(profile);
   const verify = await bootstrapExec(connection, digestCheck);

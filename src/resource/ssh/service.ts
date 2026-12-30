@@ -157,7 +157,9 @@ export function createSshModel(
       } catch {
         throw new Error(`Unable to resolve SSH stdin secret (${ref})`);
       }
-      if (value !== "") resolved.add(value);
+      if (value !== "") {
+        resolved.add(value);
+      }
       return value;
     };
     let text: string;
@@ -165,7 +167,9 @@ export function createSshModel(
       text = await resolve(input.secretRef);
       if (input.stripNewlines) {
         text = text.replace(/[\r\n]/g, "");
-        if (text !== "") resolved.add(text);
+        if (text !== "") {
+          resolved.add(text);
+        }
       }
     } else {
       text = await resolveSecretTemplate(
@@ -180,7 +184,9 @@ export function createSshModel(
         ...args,
         stdin: text,
       });
-      if (exitCode !== 0) return { exitCode, stdout: "", stderr: "" };
+      if (exitCode !== 0) {
+        return { exitCode, stdout: "", stderr: "" };
+      }
       // Keep only safe metadata; discard diagnostics and scrub verbatim echoes.
       let safeOutput = stdout;
       for (const value of resolved) {

@@ -91,7 +91,9 @@ function fakeContext({ exists = true, exerciseScript = false } = {}) {
     objectClient: () => ({
       pipeExec: async (input: SshPipeArgsInput) => {
         const request = input.env?.VALKEY_ACL_REQUEST;
-        if (request === undefined) throw new Error("Missing ACL request");
+        if (request === undefined) {
+          throw new Error("Missing ACL request");
+        }
         const [, , , , [operation]] = JSON.parse(request) as [
           string,
           string,
@@ -112,7 +114,9 @@ function fakeContext({ exists = true, exerciseScript = false } = {}) {
             }
           : null;
         let reply: unknown = "OK";
-        if (operation === "GETUSER") reply = user;
+        if (operation === "GETUSER") {
+          reply = user;
+        }
         if (operation === "SETUSER") {
           remote.exists = true;
           remote.passwordMatches = exerciseScript;
@@ -152,7 +156,9 @@ function fakeContext({ exists = true, exerciseScript = false } = {}) {
               TEST_REPLY: JSON.stringify(reply),
             },
           });
-          if (result.status !== 0) throw new Error(result.stderr);
+          if (result.status !== 0) {
+            throw new Error(result.stderr);
+          }
           stdout = result.stdout;
         } else if (operation === "GETUSER") {
           stdout = JSON.stringify(

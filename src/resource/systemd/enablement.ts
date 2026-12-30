@@ -82,7 +82,9 @@ export async function readLinks(
   layout: Layout,
 ): Promise<Link[]> {
   const result = await unitLinks(exec, layout);
-  if ("blocked" in result) throw new Error(result.blocked);
+  if ("blocked" in result) {
+    throw new Error(result.blocked);
+  }
   return result.links;
 }
 
@@ -124,7 +126,9 @@ export async function setEnablement(
       timeoutSec: 60,
     });
   }
-  if (!trackLinks) return [];
+  if (!trackLinks) {
+    return [];
+  }
   const preexisting = new Set(before.map((link) => link.path));
   return (await readLinks(exec, layout)).filter(
     (link) => link.target === layout.fragment && !preexisting.has(link.path),

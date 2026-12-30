@@ -38,16 +38,19 @@ export function unsupportedRetirement(
 ): string | undefined {
   if (unit.kind === "quadlet") {
     if (unit.type === "network") {
-      if (!managed)
+      if (!managed) {
         return "Quadlet network retirement requires an owned runtime binding";
-      if (!NetworkNameSchema.validate(unit.name))
+      }
+      if (!NetworkNameSchema.validate(unit.name)) {
         return "this Quadlet network source mapping is unsupported";
+      }
     } else if (unit.type !== "container") {
       return "this Quadlet kind has no verified retirement contract";
     }
   }
-  if (unit.customMapping)
+  if (unit.customMapping) {
     return "custom unit mappings have no verified retirement contract";
+  }
 }
 
 export async function retireUnit(
@@ -60,12 +63,15 @@ export async function retireUnit(
   const { source, fragment, service, identity, links, network } = artifacts;
   const unit = resolveUnit(ctx.key, service);
   const reason = unsupportedRetirement(unit, true);
-  if (reason) return { outcome: "blocked", reason };
-  if (unit.type === "network" && network === undefined)
+  if (reason) {
+    return { outcome: "blocked", reason };
+  }
+  if (unit.type === "network" && network === undefined) {
     return {
       outcome: "blocked",
       reason: "no verified Podman network incarnation was bound",
     };
+  }
   const current = await identifyFile(ctx, source, target);
   if (current !== null && current !== identity) {
     return { outcome: "blocked", reason: "unit source incarnation changed" };
@@ -95,14 +101,17 @@ export async function retireUnit(
       network,
       liveLinks,
     );
-    if ("blocked" in checked)
+    if ("blocked" in checked) {
       return { outcome: "blocked", reason: checked.blocked };
-    if (!("outcome" in checked))
+    }
+    if (!("outcome" in checked)) {
       throw new Error("could not verify network retirement");
+    }
     removedNetwork = checked.outcome === "removed";
   }
-  if (current === null && running === null && liveLinks.length === 0)
+  if (current === null && running === null && liveLinks.length === 0) {
     return { outcome: removedNetwork ? "removed" : "alreadyAbsent" };
+  }
 
   if (running && !network) {
     await exec({
@@ -124,20 +133,23 @@ export async function retireUnit(
   // additional links or follow Also= into a different service.
   const disabled = await unitLinks(exec, artifacts, links);
   if ("blocked" in disabled) {
-    if (removedNetwork)
+    if (removedNetwork) {
       throw new Error(`Podman network removed, but ${disabled.blocked}`);
+    }
     return { outcome: "blocked", reason: disabled.blocked };
   }
-  if (disabled.links.length !== 0)
+  if (disabled.links.length !== 0) {
     throw new Error(`could not verify that ${service} was disabled`);
+  }
   if (identity !== null) {
     const result = await removeFile(ctx, source, {
       ssh: target.ssh,
       identity,
     });
     if (result.outcome === "blocked") {
-      if (removedNetwork)
+      if (removedNetwork) {
         throw new Error(`Podman network removed, but ${result.reason}`);
+      }
       return result;
     }
   }
@@ -149,9 +161,10 @@ export async function retireUnit(
   ) {
     throw new Error(`could not verify retirement of ${service}`);
   }
-  if (network)
+  if (network) {
     requireNetworkCheck(
       await networkOperation(exec, "absent", artifacts, identity, network),
     );
+  }
   return { outcome: "removed" };
 }

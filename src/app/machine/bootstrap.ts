@@ -56,9 +56,13 @@ export const machineBootstrap = defineWorkflow({
     ];
     for (const [dir, file] of configSteps) {
       const appliedDir = await unit(scope, dir);
-      if (appliedDir.changed) unitsChanged.push(dir.key);
+      if (appliedDir.changed) {
+        unitsChanged.push(dir.key);
+      }
       const appliedFile = await managedFile(scope, file);
-      if (appliedFile.changed) configFilesChanged.push(file.key);
+      if (appliedFile.changed) {
+        configFilesChanged.push(file.key);
+      }
     }
     const appliedAutoclean = await managedFile(scope, aptAutoclean);
     if (appliedAutoclean.changed) {
@@ -67,8 +71,12 @@ export const machineBootstrap = defineWorkflow({
 
     const pruneService = await unit(scope, podmanPruneService);
     const pruneTimer = await unit(scope, podmanPruneTimer);
-    if (pruneService.changed) unitsChanged.push(podmanPruneService.key);
-    if (pruneTimer.changed) unitsChanged.push(podmanPruneTimer.key);
+    if (pruneService.changed) {
+      unitsChanged.push(podmanPruneService.key);
+    }
+    if (pruneTimer.changed) {
+      unitsChanged.push(podmanPruneTimer.key);
+    }
 
     // The drop-in can change without changing journald's own unit file.
     const journald = await unit(scope, journaldUnit, {

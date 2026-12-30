@@ -141,8 +141,9 @@ export const zitadelRole = defineModel({
             spec.key,
             management !== undefined,
           );
-          if (management !== undefined && existing !== null)
+          if (management !== undefined && existing !== null) {
             requireOrg(existing, spec.orgId, "role");
+          }
           if (managedBinding !== undefined) {
             const bound = RoleBindingSchema.parse(managedBinding);
             requireIncarnation(
@@ -159,7 +160,9 @@ export const zitadelRole = defineModel({
               roleKey: spec.key,
               displayName: spec.displayName ?? spec.key,
             };
-            if (spec.group !== undefined) body.group = spec.group;
+            if (spec.group !== undefined) {
+              body.group = spec.group;
+            }
             const created = await api.call({
               method: "POST",
               path: mgmt(`/projects/${encodeURIComponent(projectId)}/roles`),
@@ -266,7 +269,9 @@ export const zitadelRole = defineModel({
           projectId === null
             ? null
             : await findRoleByKey(api, projectId, spec.key);
-        if (projectId === null || role === null) return { destroyed: false };
+        if (projectId === null || role === null) {
+          return { destroyed: false };
+        }
         await api.call({
           method: "DELETE",
           path: mgmt(

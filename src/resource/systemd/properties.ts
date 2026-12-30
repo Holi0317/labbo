@@ -8,7 +8,9 @@ export function parseSystemctlShow<T extends z.ZodType>(
   const properties: Record<string, string> = Object.create(null);
   for (const line of stdout.split("\n")) {
     const equals = line.indexOf("=");
-    if (equals <= 0) continue;
+    if (equals <= 0) {
+      continue;
+    }
     const key = line.slice(0, equals);
     if (Object.hasOwn(properties, key)) {
       return {

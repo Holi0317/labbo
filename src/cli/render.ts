@@ -28,7 +28,9 @@ export function formatStatus(row: InvocationDetail): string {
 }
 
 export function formatRuns(rows: InvocationRow[]): string {
-  if (rows.length === 0) return "No matching invocations found.\n";
+  if (rows.length === 0) {
+    return "No matching invocations found.\n";
+  }
   const header = "ID\tSTATUS\tTARGET\tCREATED";
   const values = rows.map((row) =>
     [row.id, row.status, row.target, String(row.created_at ?? "")].join("\t"),

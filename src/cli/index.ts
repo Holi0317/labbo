@@ -46,7 +46,9 @@ export async function runCli(
     await program.parseAsync(args, { from: "user" });
     return 0;
   } catch (error) {
-    if (error instanceof CommanderError) return error.exitCode;
+    if (error instanceof CommanderError) {
+      return error.exitCode;
+    }
     dependencies.stderr(`labbo: ${formatError(error)}\n`);
     return 1;
   }

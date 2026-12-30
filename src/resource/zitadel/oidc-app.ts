@@ -237,7 +237,9 @@ export function oidcDrift(
     "responseTypes",
     "grantTypes",
   ] as const) {
-    if (!sameSet(desired[field], observed[field])) drifted.push(field);
+    if (!sameSet(desired[field], observed[field])) {
+      drifted.push(field);
+    }
   }
   for (const field of [
     "appType",
@@ -246,7 +248,9 @@ export function oidcDrift(
     "idTokenRoleAssertion",
     "idTokenUserinfoAssertion",
   ] as const) {
-    if (desired[field] !== observed[field]) drifted.push(field);
+    if (desired[field] !== observed[field]) {
+      drifted.push(field);
+    }
   }
   if (
     desired.authMethodType !== undefined &&
@@ -424,8 +428,9 @@ export const zitadelOidcApp = defineModel({
           if (
             existing !== null &&
             (management !== undefined || destination !== undefined)
-          )
+          ) {
             requireId(existing.id, "OIDC app");
+          }
           const creating = existing === null;
           let changed = false;
           let appId: string;
@@ -487,8 +492,9 @@ export const zitadelOidcApp = defineModel({
               management === undefined
                 ? existing
                 : await getApp(api, projectId, appId);
-            if (management !== undefined)
+            if (management !== undefined) {
               verifyOidcApp(current, spec.orgId, appId, spec.name);
+            }
             if (
               oidcDrift(desired, observedOidcWire(oidcConfig(current))).length >
               0
@@ -511,8 +517,9 @@ export const zitadelOidcApp = defineModel({
           }
 
           const app = await getApp(api, projectId, appId);
-          if (management !== undefined)
+          if (management !== undefined) {
             verifyOidcApp(app, spec.orgId, appId, spec.name);
+          }
           const clientId = oidcConfig(app).clientId;
           if (typeof clientId !== "string" || clientId === "") {
             throw new Error(
@@ -576,7 +583,9 @@ export const zitadelOidcApp = defineModel({
           : typeof project?.id === "string"
             ? project.id
             : null;
-        if (projectId === null) return { destroyed: false };
+        if (projectId === null) {
+          return { destroyed: false };
+        }
         const app = await findAppByName(api, projectId, spec.name);
         if (app === null || typeof app.id !== "string") {
           return { destroyed: false };

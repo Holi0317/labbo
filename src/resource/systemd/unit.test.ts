@@ -85,7 +85,9 @@ function fakeContext(
     clear: (name: string) => state.delete(name),
     objectClient(model: unknown, path: string) {
       if (model === file) {
-        if (path !== source) throw new Error("wrong source path");
+        if (path !== source) {
+          throw new Error("wrong source path");
+        }
         return {
           apply: async (input: {
             spec: unknown;
@@ -96,8 +98,9 @@ function fakeContext(
             if (
               input.expectedIdentity !== undefined &&
               input.expectedIdentity !== host.file
-            )
+            ) {
               throw new Error("source incarnation changed before writing");
+            }
             if (options.fileError) {
               throw new Error(
                 `upload failed for ${"content" in spec ? spec.content : spec.sourcePath}`,
@@ -105,7 +108,9 @@ function fakeContext(
             }
             const created = host.file === null;
             const changed = created || !host.matches;
-            if (changed) host.file = `1:2:${++version}`;
+            if (changed) {
+              host.file = `1:2:${++version}`;
+            }
             host.matches = true;
             return { changed, created, identity: host.file, digest: "digest" };
           },
@@ -126,7 +131,9 @@ function fakeContext(
             action = argv[0] === "systemctl" ? argv[1] : argv[0];
           } else {
             assert(run.shell).toBe("python");
-            if (!env) throw new Error("missing SSH script environment");
+            if (!env) {
+              throw new Error("missing SSH script environment");
+            }
             switch (run.script) {
               case linkScript:
                 assert(env).toMatchObject({
@@ -154,7 +161,9 @@ function fakeContext(
             }
           }
           events.push(action);
-          if (host.fail === action) throw new Error(`remote ${action} failed`);
+          if (host.fail === action) {
+            throw new Error(`remote ${action} failed`);
+          }
           let stdout = "";
           let exitCode = 0;
           switch (action) {
@@ -671,8 +680,9 @@ it("the link helper removes exact owned links but refuses foreign or replaced li
         encoding: "utf8",
       },
     );
-    if (result.status !== 0)
+    if (result.status !== 0) {
       throw new Error(result.stderr, { cause: result.error });
+    }
     return JSON.parse(result.stdout);
   };
   try {

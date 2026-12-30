@@ -124,7 +124,9 @@ async function withStagedUpload(
       cleanupFailed = true;
     }
   }
-  if (cleanupFailed) throw new Error("Unable to remove staged SSH upload");
+  if (cleanupFailed) {
+    throw new Error("Unable to remove staged SSH upload");
+  }
 }
 
 /**

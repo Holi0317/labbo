@@ -81,8 +81,9 @@ function fakeContext(
             spec: { content: string };
             expectedIdentity: string | null;
           }) => {
-            if (input.expectedIdentity !== host.listIdentity)
+            if (input.expectedIdentity !== host.listIdentity) {
               throw new Error("file changed before write");
+            }
             fileApplies.push({ key, spec: input.spec });
             const created = host.listIdentity === null;
             const changed = host.listContent !== input.spec.content;
@@ -120,12 +121,14 @@ function fakeContext(
                 : { file: identity === null ? null : { identity } },
             );
           } else if (env?.ACTION === "remove") {
-            if (host.failRemoval)
+            if (host.failRemoval) {
               throw new Error("SSH removal did not complete");
-            if (env.FILE_PATH !== listFilePath(spec))
+            }
+            if (env.FILE_PATH !== listFilePath(spec)) {
               throw new Error(
                 "cleanup attempted to remove a non-list artifact",
               );
+            }
             if (host.listIdentity === null) {
               stdout = JSON.stringify({ outcome: "alreadyAbsent" });
             } else if (host.listIdentity !== env.IDENTITY) {
@@ -139,7 +142,9 @@ function fakeContext(
               stdout = JSON.stringify({ outcome: "removed" });
             }
           } else {
-            if (input.run.script.includes("os-release")) stdout = "trixie";
+            if (input.run.script.includes("os-release")) {
+              stdout = "trixie";
+            }
             if (input.run.script.includes("curl")) {
               host.keyringPresent = true;
               if (host.replaceDuringKeyInstall) {

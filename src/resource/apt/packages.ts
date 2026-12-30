@@ -128,7 +128,9 @@ export const aptPackages = defineModel({
     handler: async ({ ctx, spec }): Promise<AptPackagesApplyResult> => {
       const target = sshTarget(ctx, spec.ssh);
       const missing = await missingPackages(target, spec.packages);
-      if (missing.length === 0) return { changed: false, installed: [] };
+      if (missing.length === 0) {
+        return { changed: false, installed: [] };
+      }
       const result = await target.exec({
         run: { script: installMissing },
         env: {

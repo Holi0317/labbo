@@ -70,8 +70,9 @@ function operation(
 
 async function probe(ctx: ObjectContext, key: string, ssh: string) {
   const result = await sshTarget(ctx, ssh).exec(operation(key, "probe"));
-  if (result.exitCode !== 0)
+  if (result.exitCode !== 0) {
     throw new Error(`Podman secret probe failed: ${result.stderr.trim()}`);
+  }
   return parseUnblockedResult(ProbeSchema, result.stdout);
 }
 
@@ -84,8 +85,9 @@ async function remove(
   const result = await sshTarget(ctx, ssh).exec(
     operation(key, "destroy", binding),
   );
-  if (result.exitCode !== 0)
+  if (result.exitCode !== 0) {
     throw new Error(`Podman secret removal failed: ${result.stderr.trim()}`);
+  }
   return RemoteRemovalResultSchema.parse(JSON.parse(result.stdout));
 }
 
@@ -142,8 +144,9 @@ export const podmanSecret = defineModel({
     handler: async ({ ctx, key, spec }): Promise<PodmanSecretRefreshResult> => {
       await verifySecretRef(ctx, spec.secretRef);
       const observed = await probe(ctx, key, spec.ssh);
-      if (observed.store !== spec.before.store)
+      if (observed.store !== spec.before.store) {
         throw new TerminalError("Podman secret store changed during refresh");
+      }
       const exists = observed.secretId !== null;
       return {
         converged: exists,
@@ -164,8 +167,9 @@ export const podmanSecret = defineModel({
         ...operation(key, "apply", spec.before),
         stdin: { secretRef: spec.secretRef, stripNewlines: true },
       });
-      if (result.exitCode !== 0)
+      if (result.exitCode !== 0) {
         throw new Error("Podman secret creation could not be confirmed");
+      }
       return parseUnblockedResult(AppliedSchema, result.stdout);
     },
   },
@@ -211,7 +215,8 @@ export const podmanSecret = defineModel({
     },
   },
   validateDestroy: ({ key, spec }) => {
-    if (spec.preventDestroy)
+    if (spec.preventDestroy) {
       throw new TerminalError(`destroy prevented for ${key}`);
+    }
   },
 });

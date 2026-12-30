@@ -105,8 +105,9 @@ async function silentServer(
   server.listen(0, "127.0.0.1", resolve);
   await promise;
   const address = server.address();
-  if (address === null || typeof address === "string")
+  if (address === null || typeof address === "string") {
     throw new Error("missing address");
+  }
   return { server, port: address.port };
 }
 
@@ -172,7 +173,9 @@ async function commandServer(
           );
           const canned = respond?.(runCommand);
           if (canned !== undefined) {
-            if (canned !== "") stream.write(canned);
+            if (canned !== "") {
+              stream.write(canned);
+            }
             stream.exit(0);
             stream.end();
             return;
@@ -250,15 +253,19 @@ async function commandServer(
               sftp.status(id, FAILURE);
               return;
             }
-            if (entry.fd === undefined) entry.chunks.push([offset, data]);
-            else writeSync(entry.fd, data, 0, data.length, offset);
+            if (entry.fd === undefined) {
+              entry.chunks.push([offset, data]);
+            } else {
+              writeSync(entry.fd, data, 0, data.length, offset);
+            }
             sftp.status(id, options.failWrite ? FAILURE : OK);
           });
           sftp.on("CLOSE", (id, handle) => {
             const entry = entries.get(String(handle));
             if (entry !== undefined) {
-              if (entry.fd !== undefined) closeSync(entry.fd);
-              else
+              if (entry.fd !== undefined) {
+                closeSync(entry.fd);
+              } else {
                 staged.set(
                   entry.filename,
                   Buffer.concat(
@@ -267,6 +274,7 @@ async function commandServer(
                       .map(([, data]) => data),
                   ),
                 );
+              }
               entries.delete(String(handle));
             }
             sftp.status(id, OK);
@@ -299,8 +307,9 @@ async function commandServer(
   server.listen(0, "127.0.0.1", resolve);
   await promise;
   const address = server.address();
-  if (address === null || typeof address === "string")
+  if (address === null || typeof address === "string") {
     throw new Error("missing address");
+  }
   return {
     profile: {
       ...profileFor(address.port, 1),
@@ -311,7 +320,9 @@ async function commandServer(
     staged,
     removed,
     close: () => {
-      for (const client of clients) client.end();
+      for (const client of clients) {
+        client.end();
+      }
       server.close();
     },
   };
@@ -329,10 +340,15 @@ describe("silent SSH server", () => {
 
   afterEach(async () => {
     const { promise, resolve, reject } = Promise.withResolvers<void>();
-    for (const connection of connections) connection.destroy();
+    for (const connection of connections) {
+      connection.destroy();
+    }
     server.close((error) => {
-      if (error) reject(error);
-      else resolve();
+      if (error) {
+        reject(error);
+      } else {
+        resolve();
+      }
     });
     await promise;
   });

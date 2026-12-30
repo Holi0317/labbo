@@ -129,7 +129,9 @@ async function fetchWithTimeout(
 }
 
 function jsonBody(text: string): Json {
-  if (text === "") return {};
+  if (text === "") {
+    return {};
+  }
   try {
     const value: unknown = JSON.parse(text);
     return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -236,7 +238,9 @@ export function asArray(value: unknown): Json[] {
 }
 
 export function friendlyState(value: unknown): string {
-  if (typeof value !== "string" || value === "") return "unknown";
+  if (typeof value !== "string" || value === "") {
+    return "unknown";
+  }
   return value.split("_").at(-1)?.toLowerCase() ?? "unknown";
 }
 
@@ -251,8 +255,12 @@ function selectMatch(
 ): Json | null {
   let match: Json | null = null;
   for (const entry of asArray(result.body.result)) {
-    if (!matches(entry)) continue;
-    if (!unique) return entry;
+    if (!matches(entry)) {
+      continue;
+    }
+    if (!unique) {
+      return entry;
+    }
     if (match !== null) {
       throw new TerminalError("Zitadel lookup returned multiple exact matches");
     }
@@ -295,7 +303,9 @@ export async function resolveProjectId(
   api: ZitadelApi,
   reference: string,
 ): Promise<string> {
-  if (looksLikeId(reference)) return reference;
+  if (looksLikeId(reference)) {
+    return reference;
+  }
   const project = await findProjectByName(api, reference);
   if (typeof project?.id !== "string") {
     throw new Error(
@@ -384,7 +394,9 @@ export async function resolveUserId(
   reference: string,
   unique = false,
 ): Promise<string> {
-  if (looksLikeId(reference)) return reference;
+  if (looksLikeId(reference)) {
+    return reference;
+  }
   const user = await findUserByUsername(api, reference, unique);
   const id = user?.id ?? user?.userId;
   if (typeof id !== "string") {

@@ -44,7 +44,9 @@ export async function resolveZitadelScope<Spec extends ZitadelTargetInput>(
 ): Promise<Spec & { orgId: string }> {
   const url = apiEndpoint(spec.apiUrl);
   const apiUrl = `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
-  if (spec.orgId !== undefined) return { ...spec, apiUrl, orgId: spec.orgId };
+  if (spec.orgId !== undefined) {
+    return { ...spec, apiUrl, orgId: spec.orgId };
+  }
   // The organization of a credential is not encoded in its logical secret reference.
   const orgId = await withZitadelApi(
     ctx,
@@ -84,8 +86,9 @@ export function requireOrg(value: Json, orgId: string, kind: string): void {
 
 export function requireId(value: unknown, kind: string): string {
   const parsed = ProviderIdSchema.safeParse(value);
-  if (!parsed.success)
+  if (!parsed.success) {
     throw new TerminalError(`Zitadel ${kind} has no exact provider ID`);
+  }
   return parsed.data;
 }
 
@@ -104,10 +107,11 @@ export async function verifyOrganization(
 }
 
 export function requireIncarnation(matches: boolean, kind: string): void {
-  if (!matches)
+  if (!matches) {
     throw new TerminalError(
       `Zitadel ${kind} incarnation changed or is no longer verifiable`,
     );
+  }
 }
 
 export async function managedProjectId(
@@ -168,12 +172,15 @@ export async function withZitadelApply<Result extends object>(
     ctx,
     spec,
     async (api) => {
-      if (managed) await verifyOrganization(api, spec.orgId);
+      if (managed) {
+        await verifyOrganization(api, spec.orgId);
+      }
       return consume(api);
     },
   );
-  if (creation !== undefined)
+  if (creation !== undefined) {
     Object.defineProperty(result, created, { value: creation });
+  }
   return result as Result;
 }
 

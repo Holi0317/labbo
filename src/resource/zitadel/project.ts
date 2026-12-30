@@ -131,8 +131,9 @@ export const zitadelProject = defineModel({
             const bound = ProjectBindingSchema.parse(managedBinding);
             requireIncarnation(found?.id === bound.projectId, "project");
           }
-          if (management !== undefined && found !== null)
+          if (management !== undefined && found !== null) {
             requireId(found.id, "project");
+          }
           const creating = found === null;
           let projectId: string;
           let project: Json;

@@ -192,11 +192,12 @@ export const zitadelGrant = defineModel({
               path: mgmt(`/users/${encodeURIComponent(userId)}/grants`),
               body: { projectId, roleKeys: spec.roleKeys },
             });
-            if (management !== undefined)
+            if (management !== undefined) {
               expectedId = requireId(
                 created.body.userGrantId,
                 "grant creation",
               );
+            }
             changed = true;
           } else {
             const current = Array.isArray(existing.roleKeys)
@@ -297,7 +298,9 @@ export const zitadelGrant = defineModel({
           : typeof project?.id === "string"
             ? project.id
             : null;
-        if (userId === null || projectId === null) return { destroyed: false };
+        if (userId === null || projectId === null) {
+          return { destroyed: false };
+        }
         const grant = await findGrant(api, userId, projectId);
         if (grant === null || typeof grant.id !== "string") {
           return { destroyed: false };

@@ -20,10 +20,11 @@ export interface CaddySiteResource {
 }
 
 function checkKey(key: string, name: string) {
-  if (key !== name)
+  if (key !== name) {
     throw new TerminalError(
       "A CaddySite key must equal its declared site name",
     );
+  }
 }
 
 export const caddySite = defineModel({
@@ -86,20 +87,24 @@ export const caddySite = defineModel({
     protect: (spec) => spec.preventDestroy === true,
     check: async ({ ctx, key, spec, destroySpec }) => {
       checkKey(key, spec.name);
-      if ((await ctx.get<string>(INCARNATION)) !== destroySpec.incarnation)
+      if ((await ctx.get<string>(INCARNATION)) !== destroySpec.incarnation) {
         throw new TerminalError("Caddy site incarnation changed");
+      }
     },
     bind: ({ applied, refreshed }) =>
       refreshed.converged
         ? { kind: "owned", destroySpec: { incarnation: applied.incarnation } }
         : { kind: "unknown" },
     destroy: async ({ ctx, key, spec }) => {
-      if ((await ctx.get<string>(INCARNATION)) !== spec.incarnation)
+      if ((await ctx.get<string>(INCARNATION)) !== spec.incarnation) {
         return { outcome: "blocked", reason: "Caddy site incarnation changed" };
+      }
       const receipt = await ctx
         .objectClient(caddyIngress, INGRESS_KEY)
         .removeSite({ name: key, incarnation: spec.incarnation });
-      if (receipt.outcome !== "blocked") ctx.clear(INCARNATION);
+      if (receipt.outcome !== "blocked") {
+        ctx.clear(INCARNATION);
+      }
       return receipt;
     },
   },

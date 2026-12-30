@@ -199,10 +199,11 @@ export function createModelOwnership<
   ) {
     const { binding } = state.claim;
     if (binding.kind === "owned") {
-      if (!options.check)
+      if (!options.check) {
         throw new TerminalError(
           "model cannot verify the owned binding before apply",
         );
+      }
       const projection = options.destroySpec.safeParse(binding.destroySpec);
       if (!projection.success) {
         throw new TerminalError("stored resource binding needs review");
@@ -225,7 +226,9 @@ export function createModelOwnership<
     }
     const target = options.target(spec);
     checkTarget(existing, target);
-    if (!existing) write(ctx, { target, version: 0, claim: null });
+    if (!existing) {
+      write(ctx, { target, version: 0, claim: null });
+    }
   }
 
   async function start(
@@ -280,7 +283,9 @@ export function createModelOwnership<
     refreshed: Refreshed,
     converged: boolean,
   ) {
-    if (!converged) return publicClaim(state);
+    if (!converged) {
+      return publicClaim(state);
+    }
     const previous = state.claim.binding;
     const binding = options.bind({
       key: ctx.key,
@@ -291,13 +296,15 @@ export function createModelOwnership<
     });
     let verified: Binding<Projected>;
     if (binding.kind === "owned") {
-      if (!options.check)
+      if (!options.check) {
         throw new TerminalError(
           "model cannot verify the owned binding before apply",
         );
+      }
       const parsed = options.destroySpec.safeParse(binding.destroySpec);
-      if (!parsed.success)
+      if (!parsed.success) {
         throw new TerminalError("model produced an invalid destroy spec");
+      }
       verified = { kind: "owned", destroySpec: parsed.data };
     } else if (binding.kind === "external" && previous.kind !== "owned") {
       verified = { kind: "external" };
@@ -309,7 +316,9 @@ export function createModelOwnership<
       ...state,
       claim: { ...state.claim, binding: verified, phase: "reconciled" },
     };
-    if (verified.kind === "owned") delete reconciled.handedOff;
+    if (verified.kind === "owned") {
+      delete reconciled.handedOff;
+    }
     write(ctx, reconciled);
     return publicClaim(reconciled);
   }
@@ -321,10 +330,11 @@ export function createModelOwnership<
   ) {
     const state = checkClaim(await read(ctx), request);
     checkTarget(state, options.target(spec));
-    if (state.handedOff)
+    if (state.handedOff) {
       throw new TerminalError(
         "reconcile the handed-off resource before overriding it",
       );
+    }
     const managedBinding = await checkBinding(ctx, spec, state);
     const version = state.version + 1;
     const overridden: Claimed<Projected> = {
@@ -363,11 +373,12 @@ export function createModelOwnership<
     }
     const state = checkClaim(await read(ctx), request);
     const { claim } = state;
-    if (claim.protected !== false)
+    if (claim.protected !== false) {
       return {
         outcome: "blocked",
         reason: "resource is protected; review its recorded protection",
       };
+    }
     if (claim.phase !== "reconciled") {
       return {
         outcome: "blocked",
@@ -419,7 +430,9 @@ export function createModelOwnership<
         target: state.target,
         spec: projection.data,
       });
-      if (result.outcome === "blocked") return result;
+      if (result.outcome === "blocked") {
+        return result;
+      }
       if (result.outcome !== "removed" && result.outcome !== "alreadyAbsent") {
         throw new TerminalError("model did not verify removal");
       }
@@ -442,8 +455,9 @@ export function createModelOwnership<
     request: TransferRequest,
   ): Promise<ClaimStatus> {
     const { owner, to, target, version } = request;
-    if (owner === to)
+    if (owner === to) {
       throw new TerminalError("transfer requires a different owner");
+    }
     const receiptKey = `resource/transfer/${version}`;
     const receipt = await ctx.get<{
       request: TransferRequest;
@@ -460,10 +474,11 @@ export function createModelOwnership<
       return receipt.claim;
     }
     const state = checkClaim(await read(ctx), request);
-    if (state.handedOff)
+    if (state.handedOff) {
       throw new TerminalError(
         "reconcile the handed-off resource before transferring it",
       );
+    }
     const transferred: Claimed<Projected> = {
       ...state,
       version: version + 1,

@@ -54,7 +54,9 @@ const SuiteSchema = z
   .min(1)
   .max(100)
   .refine((value) => {
-    if (UNKNOWN_PLACEHOLDER_RE.test(value)) return false;
+    if (UNKNOWN_PLACEHOLDER_RE.test(value)) {
+      return false;
+    }
     const stripped = value.replaceAll("{{codename}}", "");
     return stripped === "" ? value === "{{codename}}" : SUITE_RE.test(stripped);
   }, "invalid suite (may use the {{codename}} placeholder)");

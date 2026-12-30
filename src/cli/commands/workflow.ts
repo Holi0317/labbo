@@ -78,8 +78,9 @@ export function workflowCommand(
       ["send", "--send"],
       ["wait", "--wait"],
     ] as const) {
-      if (workflow.opts()[key] !== undefined)
+      if (workflow.opts()[key] !== undefined) {
         throw new Error(`Unknown option '${option}' for workflow ${operation}`);
+      }
     }
     const result = await invoke(
       dependencies.fetch,
@@ -154,8 +155,9 @@ export function workflowCommand(
       )
       .action((name, model, key, opts) => {
         const reason = opts.reason.trim();
-        if (reason.length === 0 || reason.length > 500)
+        if (reason.length === 0 || reason.length > 500) {
           throw new Error("--reason must contain 1–500 characters");
+        }
         return callOwner("forget", name, opts.ingressUrl, {
           generation: opts.generation,
           model,

@@ -169,7 +169,9 @@ function roleIdentity({
   row,
   systemIdentifier,
 }: RoleCatalog): PostgresIdentity | undefined {
-  if (row && systemIdentifier) return { systemIdentifier, oid: row.oid };
+  if (row && systemIdentifier) {
+    return { systemIdentifier, oid: row.oid };
+  }
 }
 
 function sameIdentity(
@@ -188,7 +190,9 @@ function roleMatches(
   spec: PostgresRoleSpecOutput,
   row: RoleRow | null,
 ): boolean {
-  if (row === null || row.login !== spec.login) return false;
+  if (row === null || row.login !== spec.login) {
+    return false;
+  }
   const attributes = [
     "superuser",
     "createdb",
@@ -218,8 +222,9 @@ function roleAttributeClauses(
   ] as const;
   for (const [key, enabled, disabled] of booleanAttributes) {
     const value = spec[key];
-    if (creating || value !== undefined)
+    if (creating || value !== undefined) {
       clauses.push(value ? enabled : disabled);
+    }
   }
   if (spec.connectionLimit !== undefined) {
     clauses.push(`CONNECTION LIMIT ${spec.connectionLimit}`);
@@ -237,10 +242,14 @@ async function roleSql(
 ): Promise<string> {
   const build = (verifier?: string) => {
     const clauses = roleAttributeClauses(spec, creating);
-    if (verifier !== undefined) clauses.push(`PASSWORD ${pgLiteral(verifier)}`);
+    if (verifier !== undefined) {
+      clauses.push(`PASSWORD ${pgLiteral(verifier)}`);
+    }
     return `${creating ? "CREATE ROLE" : "ALTER ROLE"} ${pgIdent(spec.roleName)} WITH ${clauses.join(" ")};`;
   };
-  if (spec.secretRef === undefined) return build();
+  if (spec.secretRef === undefined) {
+    return build();
+  }
   return await withSecret(ctx, spec.secretRef, async (password) =>
     build(await scramSha256Verifier(password)),
   );

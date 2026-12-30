@@ -38,7 +38,9 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
       });
       return `${ino}:${birthtimeNs}`;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        return null;
+      }
       throw error;
     }
   };
@@ -62,9 +64,12 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
       handler: ({ ctx, key, createOnly }) =>
         ctx.run("create-file", async () => {
           const before = await identity(key);
-          if (createOnly && before !== null)
+          if (createOnly && before !== null) {
             throw new restate.TerminalError("retained file still exists");
-          if (before !== null) return { id: before, created: false };
+          }
+          if (before !== null) {
+            return { id: before, created: false };
+          }
           await writeFile(join(root, key), key, { flag: "wx" });
           return { id: (await identity(key))!, created: true };
         }),
@@ -82,22 +87,29 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
           ? { kind: "owned", destroySpec: applied.id }
           : { kind: "unknown" },
       check: async ({ ctx, key, destroySpec }) => {
-        if ((await ctx.run("check-file", () => identity(key))) !== destroySpec)
+        if (
+          (await ctx.run("check-file", () => identity(key))) !== destroySpec
+        ) {
           throw new restate.TerminalError("identity changed");
+        }
       },
       destroy: async ({ ctx, key, spec }) => {
         const result = await ctx.run("unlink-file", async () => {
           const live = await identity(key);
-          if (live === null) return { outcome: "alreadyAbsent" as const };
-          if (live !== spec)
+          if (live === null) {
+            return { outcome: "alreadyAbsent" as const };
+          }
+          if (live !== spec) {
             return { outcome: "blocked" as const, reason: "identity changed" };
+          }
           await unlink(join(root, key));
           if (key === "b" && loseRemovalConfirmation) {
             loseRemovalConfirmation = false;
             throw new restate.TerminalError("lost removal confirmation");
           }
-          if ((await identity(key)) !== null)
+          if ((await identity(key)) !== null) {
             throw new Error("file survived unlink");
+          }
           return { outcome: "removed" as const };
         });
         if (key === "interrupted" && result.outcome === "removed") {
@@ -124,8 +136,9 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
             }),
           ),
         );
-        if (input.fail)
+        if (input.fail) {
           throw new restate.TerminalError("intentional fixture failure");
+        }
         return { selected: input.keys.length };
       },
     });
@@ -224,21 +237,27 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
       const ready = await fetch(`${adminUrl}/health`, {
         signal: AbortSignal.timeout(1000),
       }).catch(() => null);
-      if (ready?.ok) break;
-      if (attempt === 40 || server.exitCode !== null)
+      if (ready?.ok) {
+        break;
+      }
+      if (attempt === 40 || server.exitCode !== null) {
         throw new Error(`Restate did not start:\n${output}`);
+      }
       await delay(50);
     }
     const registered = await request(admin, "deployments", {
       uri: `http://127.0.0.1:${workerPort}/`,
     });
-    if (!registered.ok)
+    if (!registered.ok) {
       throw new Error(
         `fixture registration failed: ${await registered.text()}\n${output}`,
       );
+    }
     async function call<T>(path: string, input: unknown = {}): Promise<T> {
       const response = await request(ingress, path, input);
-      if (!response.ok) throw new Error(`${path}: ${await response.text()}`);
+      if (!response.ok) {
+        throw new Error(`${path}: ${await response.text()}`);
+      }
       return (await response.json()) as T;
     }
     async function cli(...args: string[]) {
@@ -256,7 +275,9 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
           stderr += text;
         },
       });
-      if (code !== 0) throw new Error(stderr);
+      if (code !== 0) {
+        throw new Error(stderr);
+      }
       return stdout ? (JSON.parse(stdout) as unknown) : null;
     }
     const owner = "WorkflowOwner/DisposableParent";
@@ -450,8 +471,11 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
       await exited;
     }
     endpoint.close();
-    for (const listener of reservations)
-      if (listener.listening) listener.close();
+    for (const listener of reservations) {
+      if (listener.listening) {
+        listener.close();
+      }
+    }
     await rm(root, { recursive: true, force: true });
   }
 }, 30_000);

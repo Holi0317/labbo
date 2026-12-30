@@ -95,9 +95,13 @@ export function parseRunnerTrailer(
 ): RunnerOutcome | null {
   const marker = Buffer.from(`\0offswamp:${nonce}:`, "utf8");
   const index = remoteStderr.lastIndexOf(marker);
-  if (index === -1) return null;
+  if (index === -1) {
+    return null;
+  }
   let trailer = remoteStderr.subarray(index + marker.length).toString("utf8");
-  if (trailer.endsWith("\n")) trailer = trailer.slice(0, -1);
+  if (trailer.endsWith("\n")) {
+    trailer = trailer.slice(0, -1);
+  }
   let result: unknown;
   try {
     result = JSON.parse(trailer);

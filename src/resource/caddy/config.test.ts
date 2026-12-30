@@ -46,7 +46,7 @@ function fakeContext(systemctlOutput?: string) {
     clear: (key: string) => state.delete(key),
     run: async (_name: string, callback: () => unknown) => await callback(),
     objectClient(service: unknown, key: string) {
-      if (service === file)
+      if (service === file) {
         return {
           apply: async ({ spec }: { spec: { content: string } }) => {
             const identity = `1:${version++}:1`;
@@ -54,7 +54,8 @@ function fakeContext(systemctlOutput?: string) {
             return { identity };
           },
         };
-      if (service === systemdUnit)
+      }
+      if (service === systemdUnit) {
         return {
           apply: async () => ({
             artifacts: {
@@ -64,6 +65,7 @@ function fakeContext(systemctlOutput?: string) {
             },
           }),
         };
+      }
       return {
         exec: async ({
           run,
@@ -82,8 +84,9 @@ function fakeContext(systemctlOutput?: string) {
             });
           } else if (env?.ACTION === "remove") {
             const found = files.get(env.FILE_PATH);
-            if (found && found.identity !== env.IDENTITY)
+            if (found && found.identity !== env.IDENTITY) {
               throw new Error("wrong identity");
+            }
             files.delete(env.FILE_PATH);
             stdout = JSON.stringify({
               outcome: found ? "removed" : "alreadyAbsent",
@@ -95,7 +98,9 @@ function fakeContext(systemctlOutput?: string) {
           } else if (args[0] === "cp" || args[0] === "mv") {
             const old = args.at(-2)!;
             const artifact = files.get(old)!;
-            if (args[0] === "mv") files.delete(old);
+            if (args[0] === "mv") {
+              files.delete(old);
+            }
             files.set(
               args.at(-1)!,
               args[0] === "mv"
@@ -285,9 +290,12 @@ it("migrates exact existing advertisements, permits exact seeding, and drains on
   const replacement = fakeContext();
   const previous = legacy.files.get(active)!;
   replacement.files.set(active, previous);
-  for (const service of legacy.advertised) replacement.advertised.add(service);
-  for (const [service, ports] of legacy.bindings)
+  for (const service of legacy.advertised) {
+    replacement.advertised.add(service);
+  }
+  for (const [service, ports] of legacy.bindings) {
     replacement.bindings.set(service, new Map(ports));
+  }
   replacement.start();
 
   await expect(routes.requireReady(replacement.ctx)).rejects.toThrow();

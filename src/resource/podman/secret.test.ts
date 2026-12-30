@@ -119,7 +119,9 @@ async function fixture(
   );
   await writeFile(join(directory, "calls"), "");
   await writeFile(join(directory, "store"), "store-a");
-  if (!options.absent) await writeFile(join(directory, "present"), secretId);
+  if (!options.absent) {
+    await writeFile(join(directory, "present"), secretId);
+  }
   await writeFile(join(directory, "podman"), cli, { mode: 0o755 });
   await symlink("podman", join(directory, "systemd-analyze"));
   for (const [file, content] of Object.entries(options.files ?? {})) {
@@ -131,7 +133,9 @@ async function fixture(
   const state = new Map<string, unknown>([[RESOURCE_STATE_KEY, snapshot]]);
   const runScript = async (input: SshStepInput, stdin?: string) => {
     const { run } = SshStepSchema.parse(input);
-    if (run.script === undefined) throw new Error("expected a staged script");
+    if (run.script === undefined) {
+      throw new Error("expected a staged script");
+    }
     const path = join(directory, "guard.py");
     await writeFile(path, run.script);
     const [program, ...args] = run.shell;
@@ -150,7 +154,9 @@ async function fixture(
         input: stdin,
       },
     );
-    if (result.error) throw result.error;
+    if (result.error) {
+      throw result.error;
+    }
     expect(result.stdout).not.toContain(privateValue);
     expect(result.stderr).not.toContain(privateValue);
     return {

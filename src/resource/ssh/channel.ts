@@ -38,7 +38,9 @@ export function executeOnConnection(
 
   /** The first outcome settles the run; later ones are no-ops. */
   const complete = (outcome: () => void): void => {
-    if (settled) return;
+    if (settled) {
+      return;
+    }
     settled = true;
     clearTimeout(timer);
     outcome();
@@ -51,7 +53,9 @@ export function executeOnConnection(
     });
 
   const append = (target: Buffer[], data: Buffer | string): void => {
-    if (settled) return;
+    if (settled) {
+      return;
+    }
     const chunk = typeof data === "string" ? Buffer.from(data) : data;
     outputBytes += chunk.length;
     if (outputBytes > run.maxBuffer) {
@@ -76,8 +80,11 @@ export function executeOnConnection(
   async function runChannel(): Promise<void> {
     const openedChannel = Promise.withResolvers<ClientChannel>();
     connection.client.exec(run.command, (error, opened) => {
-      if (error !== undefined) openedChannel.reject(error);
-      else openedChannel.resolve(opened);
+      if (error !== undefined) {
+        openedChannel.reject(error);
+      } else {
+        openedChannel.resolve(opened);
+      }
     });
     channel = await openedChannel.promise;
     const ch = channel;
@@ -117,10 +124,14 @@ export function executeOnConnection(
       }
       closed.resolve();
     });
-    if (run.request !== undefined) ch.write(run.request.payload);
+    if (run.request !== undefined) {
+      ch.write(run.request.payload);
+    }
     ch.end(run.stdin);
     await closed.promise;
-    if (settled) return;
+    if (settled) {
+      return;
+    }
     if (connection.dead) {
       throw new Error("SSH connection closed before the command completed");
     }
@@ -156,7 +167,9 @@ export function unlinkSftpOnce(
   return runSftpOnce(connection, "unlink", 5, (session, finish) => {
     session.unlink(remotePath, (error) => {
       // SSH_FX_NO_SUCH_FILE: the upload never created a file, or it is gone.
-      if (error && "code" in error && error.code === 2) return finish();
+      if (error && "code" in error && error.code === 2) {
+        return finish();
+      }
       finish(error ?? undefined);
     });
   });
@@ -175,12 +188,17 @@ function runSftpOnce(
   let timer: NodeJS.Timeout | undefined;
 
   const finish = (error?: Error): void => {
-    if (settled) return;
+    if (settled) {
+      return;
+    }
     settled = true;
     clearTimeout(timer);
     sftp?.end();
-    if (error !== undefined) reject(error);
-    else resolve();
+    if (error !== undefined) {
+      reject(error);
+    } else {
+      resolve();
+    }
   };
 
   if (timeoutSec > 0) {
