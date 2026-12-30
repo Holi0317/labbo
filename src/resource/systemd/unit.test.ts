@@ -325,6 +325,17 @@ it("unit names resolve to their real system source paths", ({ expect }) => {
   });
 });
 
+it.for([
+  ["foo.bar.container", "foo.bar.service"],
+  ["foo.image", "foo-image.service"],
+  ["foo.kube", "foo.service"],
+] as const)("resolves %s to %s", ([key, service], { expect }) => {
+  expect(resolveUnit(key)).toMatchObject({
+    service,
+    fragment: `/run/systemd/generator/${service}`,
+  });
+});
+
 it("rejects paths, leading punctuation, and templates as unit keys", ({
   expect,
 }) => {

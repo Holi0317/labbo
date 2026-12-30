@@ -126,7 +126,9 @@ export interface SystemdUnitResource {
  *
  * ## Limitations and assumptions
  *
- * - Templated unit (unit with `@` in their name) are not supported
+ * - Templated units (names containing `@`) are not supported.
+ * - Quadlet `ServiceName=` overrides are not supported. This model derives the
+ *   default generated service name from the source filename.
  * - Units with special characters might not be supported. See {@link UnitNameSchema} for actual regex we are using
  */
 export const systemdUnit = defineModel({

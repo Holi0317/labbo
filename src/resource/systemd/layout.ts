@@ -108,10 +108,13 @@ export function resolveUnit(key: string): ResolvedUnit {
   };
 }
 
-// Use ingress-network.service in systemd dependencies but ingress.network in Quadlet references.
+/**
+ * Map Quadlet unit name to their generated `.service` name.
+ *
+ * @see {@link https://github.com/containers/podman/blob/v5.4.2/pkg/systemd/quadlet/quadlet.go#L1513-L1546} Podman 5.4.2 generator
+ */
 function generatedService(name: string, type: QuadletType): string {
-  const stem = name.replaceAll(".", "-");
-  return type === "container" || type === "image"
-    ? `${stem}.service`
-    : `${stem}-${type}.service`;
+  return type === "container" || type === "kube"
+    ? `${name}.service`
+    : `${name}-${type}.service`;
 }
