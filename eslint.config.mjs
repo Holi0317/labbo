@@ -38,8 +38,9 @@ export default defineConfig([
       jsdoc,
     },
     rules: {
-      "jsdoc/check-alignment": "error",
       "jsdoc/no-bad-blocks": "error",
+      "jsdoc/no-multi-asterisks": ["error", { allowWhitespace: true }],
+      "jsdoc/require-asterisk-prefix": "error",
       "jsdoc/valid-types": "error",
     },
   },
