@@ -322,13 +322,6 @@ it("unit names resolve to their real system source paths", ({ expect }) => {
     type: "network",
     service: "ingress-network.service",
     fragment: "/run/systemd/generator/ingress-network.service",
-    customMapping: false,
-  });
-  expect(resolveUnit("ingress.network", "custom.service")).toMatchObject({
-    source: "/etc/containers/systemd/ingress.network",
-    service: "custom.service",
-    fragment: "/run/systemd/generator/custom.service",
-    customMapping: true,
   });
 });
 
@@ -349,18 +342,6 @@ it("rejects paths, leading punctuation, and templates as unit keys", ({
     "example@instance.service",
   ]) {
     expect(() => resolveUnit(key)).toThrow(/canonical address/);
-  }
-});
-
-it("rejects unsupported systemctl service overrides", ({ expect }) => {
-  for (const override of [
-    "--help",
-    "subdir/custom.service",
-    "custom@instance.service",
-  ]) {
-    expect(() => resolveUnit("example.container", override)).toThrow(
-      /canonical address/,
-    );
   }
 });
 

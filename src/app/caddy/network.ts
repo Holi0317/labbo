@@ -4,7 +4,6 @@ export const network: SystemdUnitResource = {
   key: "ingress.network",
   spec: {
     ssh: "athena",
-    serviceUnit: "ingress-network.service",
     state: "running",
     preventDestroy: true,
     content: `[Network]

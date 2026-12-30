@@ -11,14 +11,16 @@ Homelab setup. Basically ideas from ansible + terraform ideas, but implemented i
 - Remote execution and SSH: Read `docs/design/remote-execution.md`.
 - Secret handling: Read `docs/design/secret-store.md`.
 - Other design decisions and operational playbooks: See `README.md`.
+- Before using or changing a model or Zod schema, read the relevant JSDoc. Use LSP hover or read the declaration directly.
 
 Treat repository documentation as authoritative over recalled agent memories.
 
 ## Writing documentations
 
 - Use concise words
-- Prefer colocation: Write next to the code if possible. If it needs to get referred often, put them under docs/
-- Control what directories docs/ have. If it doesn't exist, ask if we really need that new section
+- Prefer colocation: Document model-specific contracts in JSDoc at the declaration. Cover assumptions, limitations, and behavior the types don’t express.
+- Put cross-cutting design and operational guides in docs/
+- Control what directories `docs/` have. If it doesn't exist, ask if we really need that new section
 - Do not update AGENTS.md. This file is for human to write. But you can suggest changes
 - Comments are for non-obvious cases or solutions. Avoid writing behavior from code as comments
 - If the behavior is pretty obvious, no code comment are acceptable

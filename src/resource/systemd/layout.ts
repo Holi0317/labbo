@@ -39,11 +39,8 @@ export const LayoutSchema = z.strictObject({
   /**
    * Unit name passed to systemctl.
    *
-   * Unless explicitly overridden:
-   * - Native units use their filename.
-   * - Bare names gain a `.service` suffix, e.g. `myservice` becomes `myservice.service`.
-   * - Quadlets use their generated service name,
-   *   e.g. `ingress.network` becomes `ingress-network.service`.
+   * Native units use their filename. Bare names gain a `.service` suffix.
+   * Quadlets use their generated service name, e.g. `ingress-network.service`.
    */
   service: z.string(),
 
@@ -69,8 +66,6 @@ export type Layout = z.output<typeof LayoutSchema>;
 export type ResolvedUnit = Layout & {
   /** Source basename without its final suffix, before generator renaming. */
   name: string;
-  /** True when a service override changes the default mapping. */
-  customMapping: boolean;
 } & (
     | {
         /** systemd reads the source directly. */
@@ -87,23 +82,20 @@ export type ResolvedUnit = Layout & {
   );
 
 /** Resolve the source key and the systemd unit it controls, which may be generated. */
-export function resolveUnit(key: string, override?: string): ResolvedUnit {
+export function resolveUnit(key: string): ResolvedUnit {
   const dot = key.lastIndexOf(".");
   const name = dot === -1 ? key : key.slice(0, dot);
   const type = dot === -1 ? "service" : key.slice(dot + 1);
   const quadlet = QUADLET_TYPES.find((suffix) => suffix === type);
   const directory = quadlet ? "/etc/containers/systemd" : "/etc/systemd/system";
   const source = `${directory}/${key}`;
-  const defaultService = quadlet
+  const service = quadlet
     ? generatedService(name, quadlet)
     : dot === -1
       ? `${name}.service`
       : key;
-  const service = override ?? defaultService;
-  if (!UnitNameSchema.validate(key) || !UnitNameSchema.validate(service)) {
-    throw new TerminalError(
-      "unit source or service is not a canonical address",
-    );
+  if (!UnitNameSchema.validate(key)) {
+    throw new TerminalError("unit source is not a canonical address");
   }
   return {
     name,
@@ -113,7 +105,6 @@ export function resolveUnit(key: string, override?: string): ResolvedUnit {
     source,
     service,
     fragment: quadlet ? `/run/systemd/generator/${service}` : source,
-    customMapping: service !== defaultService,
   };
 }
 

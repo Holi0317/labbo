@@ -48,20 +48,18 @@ export function unsupportedRetirement(
       return "this Quadlet kind has no verified retirement contract";
     }
   }
-  if (unit.customMapping) {
-    return "custom unit mappings have no verified retirement contract";
-  }
 }
 
 export async function retireUnit(
   ctx: restate.ObjectContext,
   target: { ssh: string },
-  artifacts: Omit<UnitArtifacts, "ssh" | "identity"> & {
+  artifacts: Pick<UnitArtifacts, "links" | "network"> & {
     identity: string | null;
   },
 ): Promise<DestroyResult> {
-  const { source, fragment, service, identity, links, network } = artifacts;
-  const unit = resolveUnit(ctx.key, service);
+  const { identity, links, network } = artifacts;
+  const unit = resolveUnit(ctx.key);
+  const { source, fragment, service } = unit;
   const reason = unsupportedRetirement(unit, true);
   if (reason) {
     return { outcome: "blocked", reason };
@@ -84,7 +82,7 @@ export async function retireUnit(
       reason: "systemd is using a different unit fragment",
     };
   }
-  const liveLinks = await readLinks(exec, artifacts);
+  const liveLinks = await readLinks(exec, unit);
   if (!matchesLinks(liveLinks, links, fragment)) {
     return {
       outcome: "blocked",
@@ -96,7 +94,7 @@ export async function retireUnit(
     const checked = await networkOperation(
       exec,
       "retire",
-      artifacts,
+      unit,
       identity,
       network,
       liveLinks,
@@ -131,7 +129,7 @@ export async function retireUnit(
 
   // Disable exactly the links this unit owns. systemctl disable may remove
   // additional links or follow Also= into a different service.
-  const disabled = await unitLinks(exec, artifacts, links);
+  const disabled = await unitLinks(exec, unit, links);
   if ("blocked" in disabled) {
     if (removedNetwork) {
       throw new Error(`Podman network removed, but ${disabled.blocked}`);
@@ -157,13 +155,13 @@ export async function retireUnit(
   if (
     (await showUnit(exec, service)) !== null ||
     (await identifyFile(ctx, source, target)) !== null ||
-    (await readLinks(exec, artifacts)).length !== 0
+    (await readLinks(exec, unit)).length !== 0
   ) {
     throw new Error(`could not verify retirement of ${service}`);
   }
   if (network) {
     requireNetworkCheck(
-      await networkOperation(exec, "absent", artifacts, identity, network),
+      await networkOperation(exec, "absent", unit, identity, network),
     );
   }
   return { outcome: "removed" };

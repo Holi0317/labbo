@@ -4,7 +4,6 @@ export const network: SystemdUnitResource = {
   key: "metrics.network",
   spec: {
     ssh: "athena",
-    serviceUnit: "metrics-network.service",
     state: "running",
     preventDestroy: true,
     content: `[Network]

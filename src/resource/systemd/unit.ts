@@ -33,23 +33,29 @@ const PREVENT_DESTROY_DEFAULT = true;
 
 /** Desired state of a system unit or Quadlet, independent of one-off actions. */
 export const SystemdUnitSpecSchema = z.strictObject({
-  /** Omit for an externally supplied unit, e.g. a package's static service. */
+  /**
+   * File content of the systemd unit.
+   *
+   * Omit for an externally supplied unit, e.g. a package's static service like `journald.service`.
+   *
+   * This content will get templated. See `secretReferences` and docs/design/secret-store.md
+   */
   content: z.string().optional(),
-  /** Logical references keyed by secret placeholder name. */
+  /**
+   * Secrets for templating in content. See docs/design/secret-store.md.
+   */
   secretReferences: SecretReferencesSchema.optional(),
   /** Name of the SSH connection profile. */
   ssh: SshProfileNameSchema.optional(),
-  /** systemctl target; default derives from the key per generator mapping. */
-  serviceUnit: z.string().optional(),
   /**
-   * Manage unit enablement.
+   * Boot enablement for native units; undefined leaves it unmanaged.
    *
-   * For quadlet units: This field has no effect and should leave as undefined.
-   * To "enable" an unit, use `[Install]` section instead.
-   * See https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html#enabling-unit-files
+   * Ignored for Quadlets. See {@link systemdUnit} documentation for details.
    */
   enabled: z.boolean().optional(),
-  /** Desired process state; undefined leaves active state unmanaged. */
+  /**
+   * Desired process state; undefined leaves active state unmanaged.
+   */
   state: z.enum(["running", "stopped"]).optional(),
   /** Source deletion is protected by default, even for a unit we created. */
   preventDestroy: z.boolean().optional(),
@@ -84,9 +90,44 @@ export interface SystemdUnitResource {
 }
 
 /**
- * Raw units and Quadlets share one lifecycle. Reloading systemd picks up a
- * changed definition but doesn't restart a running service. The workflow
- * decides when a restart is safe.
+ * Manages systemd units on ssh host, with special quadlet units handling.
+ *
+ * ## Key
+ *
+ * Systemd unit name without directory. Like `backup.service` or `foo.container`.
+ *
+ * Omitting the `.service` suffix would resolve correctly, but discouraged.
+ *
+ * For Quadlet, use the source filename as model key, not the generated unit
+ * name. That is, use `ingress.network` instead of `ingress-network.service`.
+ *
+ * This model will figure out installation directories under `/etc/systemd/systemd`
+ * or `/etc/containers/systemd` for quadlet units.
+ *
+ * ## Ownership
+ *
+ * Most units declared by this model means this model manages the lifecycle of
+ * the corresponding systemd unit. Main concern might be the unit will get
+ * deleted by our workflow lifecycle.
+ *
+ * In some cases we want to manage systemd unit that isn't installed by us. For
+ * example, we want to reload `journald.service` in a workflow, but not managing
+ * its unit content.
+ *
+ * In such cases, omit `spec.content` and this model will not manage its unit
+ * definition. Some other fields are also optional, see {@link SystemdUnitSpecSchema}
+ * for details.
+ *
+ * ## Enabling Quadlet unit
+ *
+ * Setting `spec.enabled` has no effect on Quadlet units. Instead, declare `WantedBy=` in `[Install]`
+ * section.
+ * See {@link https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html#enabling-unit-files | Podman generator} for details.
+ *
+ * ## Limitations and assumptions
+ *
+ * - Templated unit (unit with `@` in their name) are not supported
+ * - Units with special characters might not be supported. See {@link UnitNameSchema} for actual regex we are using
  */
 export const systemdUnit = defineModel({
   name: "SystemdUnit",
@@ -107,7 +148,7 @@ export const systemdUnit = defineModel({
 
   refresh: {
     handler: async ({ ctx, key, spec }) =>
-      observeUnit(ctx, resolveUnit(key, spec.serviceUnit), spec),
+      observeUnit(ctx, resolveUnit(key), spec),
   },
 
   apply: {
@@ -121,7 +162,7 @@ export const systemdUnit = defineModel({
       managedBinding,
     }): Promise<UnitApplyResult> => {
       const { action, force } = args;
-      const layout = resolveUnit(key, spec.serviceUnit);
+      const layout = resolveUnit(key);
       const { exec } = sshTarget(ctx, spec.ssh);
       const previous =
         managedBinding === undefined
@@ -258,7 +299,7 @@ export const systemdUnit = defineModel({
           "a process-only assertion cannot destroy a unit",
         );
       }
-      const layout = resolveUnit(key, spec.serviceUnit);
+      const layout = resolveUnit(key);
       const reason = unsupportedRetirement(layout);
       if (reason) {
         throw new TerminalError(reason);
@@ -271,7 +312,6 @@ export const systemdUnit = defineModel({
         throw new TerminalError("unit source does not match the declared file");
       }
       const result = await retireUnit(ctx, spec, {
-        ...layout,
         identity,
         links: [],
       });
@@ -290,7 +330,7 @@ export const systemdUnit = defineModel({
       spec.content !== undefined &&
       (spec.preventDestroy ?? PREVENT_DESTROY_DEFAULT),
     check: async ({ ctx, key, spec, destroySpec }) => {
-      const layout = resolveUnit(key, spec.serviceUnit);
+      const layout = resolveUnit(key);
       if (
         layout.source !== destroySpec.source ||
         layout.service !== destroySpec.service ||
@@ -341,10 +381,7 @@ export const systemdUnit = defineModel({
         return { kind: "unknown" };
       }
       const { created, ...artifacts } = applied.artifacts;
-      if (
-        !artifacts.network &&
-        resolveUnit(key, spec.serviceUnit).type === "network"
-      ) {
+      if (!artifacts.network && resolveUnit(key).type === "network") {
         return { kind: "unknown" };
       }
       if (
