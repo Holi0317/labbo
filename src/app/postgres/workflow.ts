@@ -2,12 +2,12 @@ import { postgresDatabase } from "../../resource/postgres/database.ts";
 import { postgresRole } from "../../resource/postgres/role.ts";
 import { podmanSecret } from "../../resource/podman/secret.ts";
 import { defineWorkflow, type WorkflowScope } from "../../runtime/workflow.ts";
+import { checkContainerHealth } from "../podman.ts";
 import { unit } from "../unit.ts";
 import { container } from "./container.ts";
 import { database } from "./database.ts";
 import { dataDir } from "./data-dir.ts";
 import { network } from "./network.ts";
-import { ready } from "./ready.ts";
 import { role } from "./role.ts";
 import { superuserSecret } from "./superuser-secret.ts";
 
@@ -31,7 +31,7 @@ export const appPostgres = defineWorkflow({
       spec: superuserSecret.spec,
     });
     const appliedContainer = await unit(scope, container);
-    await unit(scope, ready);
+    await checkContainerHealth(scope, "postgres", container.spec.ssh);
     const appliedRole = await scope.apply(postgresRole, role.key, {
       spec: role.spec,
     });

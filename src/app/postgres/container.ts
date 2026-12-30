@@ -25,7 +25,8 @@ Environment=POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 --encoding=UTF8 --loc
 Volume=/srv/persistent/postgres/16:/var/lib/postgresql/data:Z
 PublishPort=127.0.0.1:5432:5432
 Network=postgres.network
-HealthCmd=pg_isready -U postgres
+Notify=healthy
+HealthCmd=pg_isready -h 127.0.0.1 -U postgres
 HealthInterval=10s
 HealthTimeout=5s
 HealthRetries=5

@@ -79,6 +79,19 @@ and updates that snapshot. Neither is an apply plan. For recovery, `kill`
 terminates an invocation, `purge` removes its journal, and `state wipe` clears
 an object's stored state. None undoes remote changes.
 
+### PostgreSQL and Valkey readiness
+
+Systemd waits for a healthy container on startup. Each PostgreSQL and Valkey
+workflow also runs a fresh Podman health check before provisioning roles,
+databases or ACLs. These checks replace the old `postgres-ready.service` and
+`valkey-ready.service` oneshots.
+
+On an existing host, converge the new Quadlet files, then schedule a maintenance
+restart of `postgres.service` and `valkey.service` to load the new health checks.
+A workflow run does not replace a running container. Verify dependent services
+after the restart. The old protected oneshots are no longer used; convergence
+does not delete their files or release their claims.
+
 ## Design guides
 
 - [Model lifecycle and ownership](docs/design/model-design-principles.md)
