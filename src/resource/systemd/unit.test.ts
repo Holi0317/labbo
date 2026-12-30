@@ -16,12 +16,8 @@ import type * as restate from "@restatedev/restate-sdk";
 import { modelRoutes } from "../../runtime/model.ts";
 import { file, FileSpecSchema } from "../file/service.ts";
 import type { SshStepInput } from "../ssh/step.ts";
-import {
-  serviceUnitFor,
-  systemdUnit,
-  unitFilePath,
-  type SystemdUnitSpec,
-} from "./unit.ts";
+import { resolveUnit } from "./layout.ts";
+import { systemdUnit, type SystemdUnitSpec } from "./unit.ts";
 
 const linkScript = readFileSync(
   new URL("./unit-links.py", import.meta.url),
@@ -63,12 +59,8 @@ function fakeContext(
   } = {},
 ) {
   const key = options.key ?? "httpbin.container";
-  const service = serviceUnitFor(key);
-  const fragment =
-    options.externalFragment ??
-    (key.endsWith(".service")
-      ? unitFilePath(key)
-      : `/run/systemd/generator/${service}`);
+  const { service, source, fragment: expectedFragment } = resolveUnit(key);
+  const fragment = options.externalFragment ?? expectedFragment;
   const linkPath = `/etc/systemd/system/multi-user.target.wants/${service}`;
   const events: string[] = [];
   const state = new Map<string, unknown>();
@@ -93,7 +85,7 @@ function fakeContext(
     clear: (name: string) => state.delete(name),
     objectClient(model: unknown, path: string) {
       if (model === file) {
-        if (path !== unitFilePath(key)) throw new Error("wrong source path");
+        if (path !== source) throw new Error("wrong source path");
         return {
           apply: async (input: {
             spec: unknown;
@@ -146,14 +138,14 @@ function fakeContext(
               case networkScript:
                 assert(env.ACTION).toMatch(/^network-/);
                 assert(JSON.parse(env.NETWORK_REQUEST)).toMatchObject({
-                  source: unitFilePath(key),
+                  source,
                   service,
                   fragment,
                 });
                 action = env.ACTION;
                 break;
               case fileScript:
-                assert(env).toMatchObject({ FILE_PATH: unitFilePath(key) });
+                assert(env).toMatchObject({ FILE_PATH: source });
                 assert(env.ACTION).toMatch(/^(identify|remove)$/);
                 action = env.ACTION;
                 break;
@@ -294,19 +286,71 @@ async function claimUnit(ctx: restate.ObjectContext, spec = ownedSpec) {
 }
 
 it("unit names resolve to their real system source paths", ({ expect }) => {
-  expect(unitFilePath("httpbin.container")).toBe(
-    "/etc/containers/systemd/httpbin.container",
-  );
-  expect(unitFilePath("tailscale-serve.service")).toBe(
+  expect(resolveUnit("httpbin.container")).toMatchObject({
+    kind: "quadlet",
+    type: "container",
+    source: "/etc/containers/systemd/httpbin.container",
+    service: "httpbin.service",
+    fragment: "/run/systemd/generator/httpbin.service",
+  });
+  expect(resolveUnit("tailscale-serve.service").source).toBe(
     "/etc/systemd/system/tailscale-serve.service",
   );
-  expect(unitFilePath("/srv/example.container")).toBe("/srv/example.container");
-  expect(serviceUnitFor("httpbin.container")).toBe("httpbin.service");
-  expect(serviceUnitFor("srv-persistent.mount")).toBe("srv-persistent.mount");
-  expect(serviceUnitFor("podman-image-prune.timer")).toBe(
-    "podman-image-prune.timer",
+  expect(resolveUnit("srv-persistent.mount").service).toBe(
+    "srv-persistent.mount",
   );
-  expect(serviceUnitFor("bare-name")).toBe("bare-name.service");
+  expect(resolveUnit("podman-image-prune.timer")).toMatchObject({
+    kind: "native",
+    type: "timer",
+    service: "podman-image-prune.timer",
+    fragment: "/etc/systemd/system/podman-image-prune.timer",
+  });
+  expect(resolveUnit("bare-name").service).toBe("bare-name.service");
+  expect(resolveUnit("ingress.network")).toMatchObject({
+    name: "ingress",
+    type: "network",
+    service: "ingress-network.service",
+    fragment: "/run/systemd/generator/ingress-network.service",
+    customMapping: false,
+  });
+  expect(resolveUnit("ingress.network", "custom.service")).toMatchObject({
+    source: "/etc/containers/systemd/ingress.network",
+    service: "custom.service",
+    fragment: "/run/systemd/generator/custom.service",
+    customMapping: true,
+  });
+});
+
+it("rejects paths, leading punctuation, and templates as unit keys", ({
+  expect,
+}) => {
+  for (const key of [
+    "/srv/example.container",
+    "subdir/example.container",
+    ".",
+    "..",
+    ":example.service",
+    ".example.service",
+    "_example.service",
+    "\\example.service",
+    "-example.service",
+    "example@.service",
+    "example@instance.service",
+  ]) {
+    expect(() => resolveUnit(key)).toThrow(/canonical address/);
+  }
+});
+
+it("rejects unsupported systemctl service overrides", ({ expect }) => {
+  for (const override of [
+    "--help",
+    "subdir/custom.service",
+    "custom@instance.service",
+  ]) {
+    expect(() => resolveUnit("example.container", override)).toThrow(
+      /canonical address/,
+    );
+  }
 });
 
 it("quadlet apply converges enablement and running state without content drift", async ({
@@ -580,10 +624,12 @@ it("checks Quadlet network retirement against local Podman and systemd command f
 it("refuses an alias key or a different loaded fragment before writing", async ({
   expect,
 }) => {
-  const alias = fakeContext({
+  const alias = fakeContext();
+  const ctx = {
+    ...alias.ctx,
     key: "/etc/containers/systemd/httpbin.container",
-  });
-  await expect(routes.apply(alias.ctx, { spec: ownedSpec })).rejects.toThrow(
+  };
+  await expect(routes.apply(ctx, { spec: ownedSpec })).rejects.toThrow(
     /canonical address/,
   );
   expect(alias.events).toEqual([]);

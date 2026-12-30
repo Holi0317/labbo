@@ -108,9 +108,10 @@ artifact. Opt into [managed calls](../../src/runtime/ownership.ts) with
 
 ### Systemd and Quadlet
 
-[`SystemdUnit`](../../src/resource/systemd/unit.ts) handles both. The key names
-  the source, not the generated service. [Caddy](../../src/app/caddy/container.ts)
-uses `Network=ingress.network` but depends on `ingress-network.service` in
+[`SystemdUnit`](../../src/resource/systemd/unit.ts) handles both. The key is
+the source filename without a directory, not the generated service name.
+[Caddy](../../src/app/caddy/container.ts) uses `Network=ingress.network` but
+depends on `ingress-network.service` in
 `[Unit]`. Claiming the container doesn't grant rights to its network, mounted
 data or credentials. Even owning a network source isn't enough to retire the
 Podman network: the [host-side helper](../../src/resource/systemd/quadlet-network.py)

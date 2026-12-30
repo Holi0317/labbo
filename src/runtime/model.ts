@@ -473,6 +473,8 @@ export function defineModel<
 >(definition: {
   /** Restate object name. */
   name: Name;
+  /** Reserved for the required string-input key schema and validation in lab-1bi. */
+  keySchema?: z.ZodType<unknown, string>;
   /** Zod schema of the desired resource spec. */
   spec: Spec;
   /** Resolve safe worker-local or remote identity inputs before lifecycle effects. */
