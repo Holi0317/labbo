@@ -18,8 +18,10 @@ In model specs:
 
 - Use `secretRef` or `...SecretRef` for an input that is referring to a secret
 - Use `...SecretDestination` for a credential the model publishes to
-- Secrets should be named as `<namespace>/<item>`. The actual naming scheme is
-  pretty loose so adapt to how we name existing secrets
+- Name secrets `<namespace>/<purpose>`. Include the lifecycle when it
+  clarifies the purpose, for example `zitadel/bootstrap-admin-password`.
+  Existing items can be renamed when useful; update their references together
+  and preserve the value. Names never grant permissions.
 
 ## Design principal
 
@@ -56,16 +58,72 @@ is missing or mismatched. It does not rotate to repair a failed write.
 
 ## Rotation and ownership
 
-Writing a value or verifying its origin does not grant permission to retire
-it. The store has no rotation or deletion operation. A workflow may own a
-host-side copy independently of the vault item.
+A `SecretRef` grants no write or retirement authority. Publishing a credential
+does not grant permission to revoke it. A workflow may own a host-side copy
+without owning the vault item. Enforce lifecycle at the operation that uses
+the secret, not in a naming prefix or a second inventory.
 
-[Podman secrets](../../src/resource/podman/secret.ts) are checked for existence,
-not compared with 1Password. Changing the vault alone and rerunning apply
-will not refresh an existing copy. For a planned replacement, identify and
-stop affected consumers, remove the old host secret once unused, then let
-the owning workflow create the missing copy and recreate consumers. Do not
-substitute a new host secret ID behind an existing ownership binding.
+- **Workflow-rotated credentials.** Explicitly authorize the workflow to
+  rotate and publish a named credential. A workflow can also be the
+  designated generator on fresh bootstrap, as planned for the PostgreSQL
+  superuser. Generation and rotation are separate operations. Other
+  credentials, such as Jellyfin's OIDC client secret, are issued by a
+  provider rather than generated locally.
+- **Externally managed credentials.** The operator replaces the credential
+  at the issuer, updates Labbo's input, and runs the consuming workflows.
+  Labbo neither issues nor revokes it. The operator decides when to revoke
+  the old credential; overlap is optional. For the 1Password service-account
+  token, update and restart the worker before running workflows.
+- **Bootstrap admin passwords.** Use only to initialize a fresh instance.
+  The operator takes over the account, changes its password, and keeps the
+  live value in a personal vault. After handoff, treat the bootstrap value as
+  stale: do not use it to log in, verify, or reset the existing account. A
+  fresh instance gets a fresh bootstrap password.
+- **Keys tied to persisted data.** Keep them with the corresponding backups.
+  Do not include them in generic rotation. Changing one requires a
+  service-supported migration or recovery procedure; see the
+  [Zitadel master key](zitadel.md#recovery-material).
+
+The store currently has no operation to update or delete a vault item.
+[Podman secret refresh](../../src/resource/podman/secret.ts) checks existence,
+not content. Apply can replace a bound secret, but it does not recreate the
+consumer. To adopt a replacement, recreate the consuming container and verify
+it can use the credential. Do not replace the secret out of band behind an
+existing ownership binding.
+
+If a workflow must retire a vault item, model it as a separate owned resource
+bound to the stable workflow owner, not a run ID or issuer metadata.
+
+### Proposed: generate missing credentials on fresh bootstrap
+
+A designated workflow may generate a credential when the vault destination is
+absent **and** the service is confirmed fresh. The first case is AppPostgres:
+generate `postgres/superuser` only if the cluster is uninitialized and no
+host-side secret copy exists. A missing item on an existing installation is
+a recovery problem, not permission to generate a different password.
+
+Reuse a usable item without editing it. Fail on malformed or ambiguous items
+and provider errors; none means absence. Generate and publish in the same
+durable activity, so a retry after a lost result can reuse the stored value.
+Generation does not grant overwrite or retirement rights.
+
+### Proposed: rotation during app apply
+
+- Trigger rotation explicitly through each app's typed `rotateSecrets` input.
+  Select app-defined targets, not arbitrary vault references. Ordinary apply
+  never rotates an existing credential.
+- Call one lifecycle helper per selected credential in the normal apply order.
+  Reconcile the full current app spec, including unrelated changes. The
+  helper owns the issuer-specific cutover; apply owns the consumer rollout.
+- Rotate once per apply run and target. Stage a locally generated replacement
+  durably before changing the service. For a provider-issued secret, define
+  recovery if issuance succeeds but publication fails. A retry must not
+  blindly issue another credential, and a later apply must not restore the
+  old value over an unfinished cutover.
+- Verify fresh authentication rather than relying on a readiness check.
+  For a PostgreSQL app login, recreate the consuming app as needed. For the
+  PostgreSQL superuser, refresh the bootstrap projection without restarting
+  the database solely for rotation.
 
 ## Templates
 
@@ -104,11 +162,3 @@ Values are inserted verbatim, including newlines. There is no quoting,
 escaping, trimming or second pass over the inserted values. Use this only
 where the value is already safe for the destination format; the renderer
 does not escape YAML, shell text, or URL components.
-
-## Proposed: generated inputs
-
-For an ordinary workflow-generated password, generate only when the destination
-is absent. Reuse the stored value on retries, including after a lost activity
-result. Retain it by default. If a workflow must retire a vault item, model it
-as a separate owned resource bound to the stable workflow owner, not a run ID
-or issuer metadata.
