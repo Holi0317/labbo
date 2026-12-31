@@ -89,6 +89,7 @@ const RoleBindingSchema = z.strictObject({
 
 export const zitadelRole = defineModel({
   name: "ZitadelRole",
+  keySchema: z.string(),
   spec: ZitadelRoleSpecSchema,
   resolveSpec: (ctx, spec) => resolveZitadelScope(ctx, spec),
   snapshotSpec: (spec) => ({ ...spec }),

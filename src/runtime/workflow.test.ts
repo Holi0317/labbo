@@ -51,6 +51,7 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
   const releaseSlowApply = Promise.withResolvers<void>();
   const fixture = defineModel({
     name: "DisposableFile",
+    keySchema: z.string().transform((name) => ({ name })),
     spec: z.strictObject({
       protected: z.boolean(),
       drift: z.boolean(),
@@ -60,11 +61,11 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
     refresh: {
       handler: async ({ ctx, key, spec }) => ({
         converged: !spec.drift,
-        observed: await ctx.run("stat", () => identity(key)),
+        observed: await ctx.run("stat", () => identity(key.name)),
       }),
     },
     apply: {
-      handler: ({ ctx, key, createOnly }) =>
+      handler: ({ ctx, key: { name: key }, createOnly }) =>
         ctx.run("create-file", async () => {
           if (key === "slow") {
             slowApplyStarted.resolve();
@@ -83,8 +84,8 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
     },
     ownership: {
       target: (spec) => spec.target,
-      checkHandoffAbsent: async (ctx) =>
-        (await ctx.run("check-handoff", () => identity(ctx.key))) === null,
+      checkHandoffAbsent: async (ctx, _spec, key) =>
+        (await ctx.run("check-handoff", () => identity(key.name))) === null,
       protect: (spec) => spec.protected,
       destroySpec: z.string(),
       bind: ({ applied, refreshed, previous }) =>
@@ -93,14 +94,14 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
           (previous.kind === "owned" && applied.id === previous.destroySpec))
           ? { kind: "owned", destroySpec: applied.id }
           : { kind: "unknown" },
-      check: async ({ ctx, key, destroySpec }) => {
+      check: async ({ ctx, key: { name: key }, destroySpec }) => {
         if (
           (await ctx.run("check-file", () => identity(key))) !== destroySpec
         ) {
           throw new restate.TerminalError("identity changed");
         }
       },
-      destroy: async ({ ctx, key, spec }) => {
+      destroy: async ({ ctx, key: { name: key }, spec }) => {
         const result = await ctx.run("unlink-file", async () => {
           const live = await identity(key);
           if (live === null) {

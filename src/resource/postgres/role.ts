@@ -257,6 +257,7 @@ async function roleSql(
 
 export const postgresRole = defineModel({
   name: "PostgresRole",
+  keySchema: z.string(),
   spec: PostgresRoleSpecSchema,
   resolveSpec: async (ctx, spec): Promise<PreparedPostgresRoleSpec> => ({
     ...spec,

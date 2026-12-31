@@ -135,6 +135,7 @@ function observedFrom(
  */
 export const valkeyUser = defineModel({
   name: "ValkeyUser",
+  keySchema: z.string(),
   spec: ValkeyUserSpecSchema,
   resolveSpec: async (ctx, spec): Promise<ResolvedValkeyUserSpec> => ({
     ...spec,

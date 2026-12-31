@@ -99,6 +99,7 @@ function verifyDirectGrant(grant: Json, orgId: string): string {
 
 export const zitadelGrant = defineModel({
   name: "ZitadelGrant",
+  keySchema: z.string(),
   spec: ZitadelGrantSpecSchema,
   resolveSpec: (ctx, spec) => resolveZitadelScope(ctx, spec),
   snapshotSpec: (spec) => ({ ...spec }),

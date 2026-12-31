@@ -29,6 +29,7 @@ function checkKey(key: string, name: string) {
 
 export const caddySite = defineModel({
   name: "CaddySite",
+  keySchema: z.string(),
   spec: SiteSpecSchema,
   snapshotSpec: ({
     name,

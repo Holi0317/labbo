@@ -93,6 +93,7 @@ async function missingPackages(
 
 export const aptPackages = defineModel({
   name: "AptPackages",
+  keySchema: z.string(),
   spec: AptPackagesSpecSchema,
   resolveSpec: async (ctx, spec) => {
     const { ssh, hostKeyFingerprint } = await ctx.run(

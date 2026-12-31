@@ -78,29 +78,34 @@ type Binding<Spec> =
   | { kind: "owned"; destroySpec: Spec };
 
 export interface ModelOwnershipOptions<
+  Key,
   Spec,
   Applied,
   Refreshed,
   DestroySpec extends z.ZodType,
 > {
   /** Safe, resolved identity of the deployment target; not a caller label. */
-  target: (spec: Spec) => string;
+  target: (spec: Spec, key: Key) => string;
   /** Schema for stored identity (must accept its own output). Use z.never() for assertions. */
   destroySpec: DestroySpec;
   /** Once recorded, a legacy protection cannot be lifted by a routine apply. */
-  protect?: (spec: Spec) => boolean;
+  protect?: (spec: Spec, key: Key) => boolean;
   /** The apply handler must also enforce create-only semantics at the write. */
-  checkHandoffAbsent?: (ctx: ObjectContext, spec: Spec) => Promise<boolean>;
+  checkHandoffAbsent?: (
+    ctx: ObjectContext,
+    spec: Spec,
+    key: Key,
+  ) => Promise<boolean>;
   /** Verify the bound incarnation before another apply may mutate it. */
   check?: (input: {
     ctx: ObjectContext;
-    key: string;
+    key: Key;
     target: string;
     spec: Spec;
     destroySpec: z.output<DestroySpec>;
   }) => void | Promise<void>;
   bind: (input: {
-    key: string;
+    key: Key;
     spec: Spec;
     applied: Applied;
     refreshed: Refreshed;
@@ -109,7 +114,7 @@ export interface ModelOwnershipOptions<
   /** Inspect the bound identity and policy, remove, then verify absence. */
   destroy?: (input: {
     ctx: ObjectContext;
-    key: string;
+    key: Key;
     target: string;
     spec: z.output<DestroySpec>;
   }) => Promise<DestroyResult>;
@@ -156,12 +161,13 @@ function publicClaim({
 }
 
 export function createModelOwnership<
+  Key,
   Spec,
   Applied,
   Refreshed,
   DestroySpec extends z.ZodType,
 >(
-  options: ModelOwnershipOptions<Spec, Applied, Refreshed, DestroySpec>,
+  options: ModelOwnershipOptions<Key, Spec, Applied, Refreshed, DestroySpec>,
   clearSnapshot: (ctx: ObjectContext) => void,
 ) {
   type Projected = z.output<DestroySpec>;
@@ -194,6 +200,7 @@ export function createModelOwnership<
 
   async function checkBinding(
     ctx: ObjectContext,
+    key: Key,
     spec: Spec,
     state: Claimed<Projected>,
   ) {
@@ -210,7 +217,7 @@ export function createModelOwnership<
       }
       await options.check({
         ctx,
-        key: ctx.key,
+        key,
         target: state.target,
         spec,
         destroySpec: projection.data,
@@ -219,12 +226,12 @@ export function createModelOwnership<
     }
   }
 
-  async function standalone(ctx: ObjectContext, spec: Spec) {
+  async function standalone(ctx: ObjectContext, spec: Spec, key: Key) {
     const existing = await read(ctx);
     if (existing?.claim) {
       throw new TerminalError(`resource is claimed by ${existing.claim.owner}`);
     }
-    const target = options.target(spec);
+    const target = options.target(spec, key);
     checkTarget(existing, target);
     if (!existing) {
       write(ctx, { target, version: 0, claim: null });
@@ -233,10 +240,11 @@ export function createModelOwnership<
 
   async function start(
     ctx: ObjectContext,
+    key: Key,
     spec: Spec,
     { owner, expectedVersion }: z.output<typeof ManagedApplyInputSchema>,
   ) {
-    const target = options.target(spec);
+    const target = options.target(spec, key);
     const existing = await read(ctx);
     checkTarget(existing, target);
     if (existing?.claim && existing.claim.owner !== owner) {
@@ -249,7 +257,7 @@ export function createModelOwnership<
       existing?.handedOff &&
       !(
         options.checkHandoffAbsent &&
-        (await options.checkHandoffAbsent(ctx, spec))
+        (await options.checkHandoffAbsent(ctx, spec, key))
       )
     ) {
       throw new TerminalError(
@@ -267,16 +275,17 @@ export function createModelOwnership<
         binding: existing?.claim?.binding ?? { kind: "unknown" },
         protected:
           existing?.claim?.protected === true ||
-          options.protect?.(spec) === true,
+          options.protect?.(spec, key) === true,
       },
     };
-    const managedBinding = await checkBinding(ctx, spec, state);
+    const managedBinding = await checkBinding(ctx, key, spec, state);
     write(ctx, state);
     return { state, managedBinding, createOnly: state.handedOff };
   }
 
   function reconcile(
     ctx: ObjectContext,
+    key: Key,
     state: Claimed<Projected>,
     spec: Spec,
     applied: Applied,
@@ -288,7 +297,7 @@ export function createModelOwnership<
     }
     const previous = state.claim.binding;
     const binding = options.bind({
-      key: ctx.key,
+      key,
       spec,
       applied,
       refreshed,
@@ -325,17 +334,18 @@ export function createModelOwnership<
 
   async function override(
     ctx: ObjectContext,
+    key: Key,
     spec: Spec,
     request: z.output<typeof OverrideInputSchema>,
   ) {
     const state = checkClaim(await read(ctx), request);
-    checkTarget(state, options.target(spec));
+    checkTarget(state, options.target(spec, key));
     if (state.handedOff) {
       throw new TerminalError(
         "reconcile the handed-off resource before overriding it",
       );
     }
-    const managedBinding = await checkBinding(ctx, spec, state);
+    const managedBinding = await checkBinding(ctx, key, spec, state);
     const version = state.version + 1;
     const overridden: Claimed<Projected> = {
       ...state,
@@ -353,9 +363,12 @@ export function createModelOwnership<
   async function retire(
     ctx: ObjectContext,
     request: RetirementRequest,
-    action: "destroy" | "forget" | "handoff",
-    reason?: string,
+    retirement:
+      | { action: "destroy"; key: Key }
+      | { action: "forget" }
+      | { action: "handoff"; reason: string },
   ): Promise<DestroyReceipt | ForgetReceipt | HandoffReceipt> {
+    const { action } = retirement;
     const receiptKey = `resource/retirement/${request.version}`;
     const receipt = await ctx.get<Receipt>(receiptKey);
     if (receipt) {
@@ -363,7 +376,9 @@ export function createModelOwnership<
         receipt.action !== action ||
         receipt.owner !== request.owner ||
         receipt.target !== request.target ||
-        (receipt.action === "handoff" && receipt.reason !== reason)
+        (receipt.action === "handoff" &&
+          retirement.action === "handoff" &&
+          receipt.reason !== retirement.reason)
       ) {
         throw new TerminalError(
           "retirement receipt does not match this request",
@@ -407,7 +422,12 @@ export function createModelOwnership<
           reason: "stored resource binding needs review",
         };
       }
-      completed = { ...request, action, outcome: "forgotten", reason: reason! };
+      completed = {
+        ...request,
+        action,
+        outcome: "forgotten",
+        reason: retirement.reason,
+      };
     } else {
       if (claim.binding.kind !== "owned" || !options.destroy) {
         return {
@@ -426,7 +446,7 @@ export function createModelOwnership<
       }
       const result = await options.destroy({
         ctx,
-        key: ctx.key,
+        key: retirement.key,
         target: state.target,
         spec: projection.data,
       });
@@ -497,14 +517,21 @@ export function createModelOwnership<
     override,
     target: options.target,
     transfer,
-    destroy: (ctx: ObjectContext, request: RetirementRequest) =>
-      retire(ctx, request, "destroy") as Promise<DestroyReceipt>,
+    destroy: (ctx: ObjectContext, key: Key, request: RetirementRequest) =>
+      retire(ctx, request, {
+        action: "destroy",
+        key,
+      }) as Promise<DestroyReceipt>,
     forget: (ctx: ObjectContext, request: RetirementRequest) =>
-      retire(ctx, request, "forget") as Promise<ForgetReceipt>,
+      retire(ctx, request, { action: "forget" }) as Promise<ForgetReceipt>,
     handoff: (
       ctx: ObjectContext,
       { reason, ...request }: z.output<typeof HandoffInputSchema>,
-    ) => retire(ctx, request, "handoff", reason) as Promise<HandoffReceipt>,
+    ) =>
+      retire(ctx, request, {
+        action: "handoff",
+        reason,
+      }) as Promise<HandoffReceipt>,
     status: async (ctx: ObjectSharedContext) => {
       const state = await read(ctx);
       return state?.claim

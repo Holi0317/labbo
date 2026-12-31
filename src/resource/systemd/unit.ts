@@ -313,7 +313,7 @@ export const systemdUnit = defineModel({
       if (identity !== null && !observed.converged) {
         throw new TerminalError("unit source does not match the declared file");
       }
-      const result = await retireUnit(ctx, spec, {
+      const result = await retireUnit(ctx, layout, spec, {
         identity,
         links: [],
       });
@@ -407,6 +407,7 @@ export const systemdUnit = defineModel({
         destroySpec: { ...artifacts, links: [...links.values()] },
       };
     },
-    destroy: ({ ctx, spec }) => retireUnit(ctx, spec, spec),
+    destroy: ({ ctx, key, spec }) =>
+      retireUnit(ctx, resolveUnit(key), spec, spec),
   },
 });

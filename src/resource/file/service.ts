@@ -34,6 +34,18 @@ const operation = readFileSync(
   new URL("./file-operation.py", import.meta.url),
   "utf8",
 );
+
+/** Canonical absolute remote file path; never rewrite the resource address. */
+const RemoteFilePathSchema = z
+  .string()
+  .refine(
+    (path) =>
+      path.startsWith("/") &&
+      !path.includes("\0") &&
+      !/\/(?:\.{1,2})?(?:\/|$)/.test(path),
+    "path must be canonical and absolute",
+  );
+
 /** Remote file identity, independent of its contents. */
 export const FileIdentitySchema = z.string().regex(/^\d+:\d+:\d+$/);
 /** Mode and numeric ownership reported for an existing file. */
@@ -204,6 +216,7 @@ export async function removeFile(
 
 export const file = defineModel({
   name: "File",
+  keySchema: RemoteFilePathSchema,
   spec: FileSpecSchema,
   resolveSpec: async (ctx, spec) => {
     const target = await resolveSshPin(ctx, "resolve-file-target", spec.ssh);
@@ -311,8 +324,8 @@ export const file = defineModel({
     target: ({ fingerprint }) => fingerprint,
     destroySpec: CleanupSpecSchema,
     protect: ({ preventDestroy }) => preventDestroy ?? PREVENT_DESTROY_DEFAULT,
-    checkHandoffAbsent: async (ctx, spec) =>
-      (await identifyFile(ctx, ctx.key, spec)) === null,
+    checkHandoffAbsent: async (ctx, spec, key) =>
+      (await identifyFile(ctx, key, spec)) === null,
     check: async ({ ctx, key, spec, destroySpec }) => {
       const observed = await probe(ctx, key, spec);
       if (observed && observed.identity !== destroySpec.identity) {

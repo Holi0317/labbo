@@ -88,6 +88,12 @@ Distinguish three identities:
   records the owner, resolved target and version. The target guards against
   redirecting a key to another host or provider instance.
 
+Each model declares a string-input `keySchema`. A synchronous, deterministic
+transform can expose a structured `key` to model callbacks. The raw string
+remains the Restate address and inventory key. Invalid keys fail before
+target resolution or resource effects; status and non-destructive release
+still work at legacy addresses, subject to the usual ownership checks.
+
 `App` serializes runs and cleanup for one owner. `WorkflowDispatch`
 serializes managed applies for each owner and resource address. Runs with
 `adoptFrom` also pass through a shared gate **before** entering the destination

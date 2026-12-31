@@ -119,8 +119,9 @@ export interface PodmanSecretResource {
 
 export const podmanSecret = defineModel({
   name: "PodmanSecret",
+  keySchema: z.string(),
   spec: PodmanSecretSpecSchema,
-  resolveSpec: async (ctx, spec) => {
+  resolveSpec: async (ctx, spec, key) => {
     const target = await resolveSshPin(
       ctx,
       "resolve-podman-secret-host",
@@ -129,7 +130,7 @@ export const podmanSecret = defineModel({
     return {
       ...spec,
       ...target,
-      before: await probe(ctx, ctx.key, target.ssh),
+      before: await probe(ctx, key, target.ssh),
     };
   },
   // Only the logical reference is stored; its resolved value never is.

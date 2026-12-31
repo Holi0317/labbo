@@ -167,6 +167,7 @@ function createDatabaseSql(spec: PostgresDatabaseSpecOutput): string {
 
 export const postgresDatabase = defineModel({
   name: "PostgresDatabase",
+  keySchema: z.string(),
   spec: PostgresDatabaseSpecSchema,
   resolveSpec: async (ctx, spec): Promise<PreparedPostgresDatabaseSpec> => ({
     ...spec,

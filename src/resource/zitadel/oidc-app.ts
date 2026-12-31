@@ -340,6 +340,7 @@ async function hasPublishedCredential(
 
 export const zitadelOidcApp = defineModel({
   name: "ZitadelOidcApp",
+  keySchema: z.string(),
   spec: ZitadelOidcAppSpecSchema,
   resolveSpec: (ctx, spec) => resolveZitadelScope(ctx, spec),
   snapshotSpec: (spec) => ({ ...spec }),

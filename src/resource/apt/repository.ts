@@ -214,9 +214,10 @@ async function installKeyring(
 
 export const aptRepository = defineModel({
   name: "AptRepository",
+  keySchema: z.string(),
   spec: AptRepositorySpecSchema,
-  resolveSpec: async (ctx, spec) => {
-    if (ctx.key !== spec.name) {
+  resolveSpec: async (ctx, spec, key) => {
+    if (key !== spec.name) {
       throw new TerminalError(
         "APT repository key must match the source list name",
       );

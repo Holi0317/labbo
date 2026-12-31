@@ -254,7 +254,7 @@ it("rejects secret-style placeholders outside the codename", async ({
   expect,
 }) => {
   await expect(async () =>
-    routes.object.refresh({} as restate.ObjectContext, {
+    routes.object.refresh({ key: spec.name } as restate.ObjectContext, {
       spec: {
         ...spec,
         gpgKeyUrl:

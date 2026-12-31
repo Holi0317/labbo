@@ -220,6 +220,7 @@ export function createSshModel(
 
   const ssh = defineModel({
     name: "Ssh",
+    keySchema: z.string(),
     spec: SshSpecSchema,
     snapshotSpec: (spec) => ({ ...spec }),
     description:

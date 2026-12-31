@@ -576,6 +576,7 @@ export const caddyIngress = restate.object({
 /** The base claim is protected; site retirement never retires shared artifacts. */
 export const caddyConfig = defineModel({
   name: "CaddyConfig",
+  keySchema: z.string(),
   spec: CaddyConfigSpecSchema,
   resolveSpec: resolveBase,
   snapshotSpec: ({ fingerprint: _fingerprint, ...spec }) => spec,

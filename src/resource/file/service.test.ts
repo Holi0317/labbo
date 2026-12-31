@@ -12,6 +12,7 @@ import {
 import { join, relative, resolve } from "node:path";
 import { expect as assert, it } from "vitest";
 import type * as restate from "@restatedev/restate-sdk";
+import { TerminalError } from "@restatedev/restate-sdk";
 import { dashboardHost } from "../../app/grafana/dashboard-host.ts";
 import { sha256 } from "../../common/checksum.ts";
 import { modelRoutes } from "../../runtime/model.ts";
@@ -137,6 +138,35 @@ function fakeContext(
 
 const routes = modelRoutes(file);
 const filesRoot = resolve(import.meta.dirname, "../../../files");
+
+it.for([
+  "",
+  "etc/example.conf",
+  "/",
+  "/etc//example.conf",
+  "/etc/./example.conf",
+  "/etc/../example.conf",
+  "/etc/example.conf/",
+  "/etc/example\0.conf",
+])(
+  "rejects noncanonical File key %j before resolving the host",
+  async (key, { expect }) => {
+    const { ctx, operations } = fakeContext({ key });
+    Object.assign(ctx, {
+      run() {
+        throw new Error("unexpected target resolution");
+      },
+    });
+    const spec = { owner: "0", group: "0", content: "" };
+
+    await expect(routes.object.apply(ctx, { spec })).rejects.toThrow(
+      TerminalError,
+    );
+    expect(await routes.object.status(ctx)).toBeNull();
+    expect(await routes.object.ownershipStatus(ctx)).toBeNull();
+    expect(operations).toEqual([]);
+  },
+);
 
 it.for([
   "",

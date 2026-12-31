@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect as assert, it } from "vitest";
 import type * as restate from "@restatedev/restate-sdk";
+import { TerminalError } from "@restatedev/restate-sdk";
 import { modelRoutes } from "../../runtime/model.ts";
 import { file, FileSpecSchema } from "../file/service.ts";
 import type { SshStepInput } from "../ssh/step.ts";
@@ -723,10 +724,15 @@ it("refuses an alias key or a different loaded fragment before writing", async (
   const ctx = {
     ...alias.ctx,
     key: "/etc/containers/systemd/httpbin.container",
+    run() {
+      throw new Error("unexpected target resolution");
+    },
   };
-  await expect(routes.apply(ctx, { spec: ownedSpec })).rejects.toThrow(
-    /canonical address/,
-  );
+  const invocation = routes.apply(ctx, { spec: ownedSpec });
+  await expect(invocation).rejects.toThrow(TerminalError);
+  await expect(invocation).rejects.toThrow(/invalid model key/);
+  expect(await routes.status(ctx)).toBeNull();
+  expect(await routes.ownershipStatus(ctx)).toBeNull();
   expect(alias.events).toEqual([]);
   const collision = fakeContext({
     externalFragment: "/etc/systemd/system/httpbin.service",

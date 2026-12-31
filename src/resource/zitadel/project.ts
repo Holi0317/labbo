@@ -83,6 +83,7 @@ const ProjectBindingSchema = z.strictObject({
 
 export const zitadelProject = defineModel({
   name: "ZitadelProject",
+  keySchema: z.string(),
   spec: ZitadelProjectSpecSchema,
   resolveSpec: (ctx, spec) => resolveZitadelScope(ctx, spec),
   snapshotSpec: (spec) => ({ ...spec }),

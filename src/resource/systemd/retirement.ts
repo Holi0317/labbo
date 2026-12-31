@@ -14,7 +14,7 @@ import {
   readLinks,
   unitLinks,
 } from "./enablement.ts";
-import { LayoutSchema, resolveUnit, type ResolvedUnit } from "./layout.ts";
+import { LayoutSchema, type ResolvedUnit } from "./layout.ts";
 import {
   NetworkNameSchema,
   NetworkProofSchema,
@@ -52,13 +52,13 @@ export function unsupportedRetirement(
 
 export async function retireUnit(
   ctx: restate.ObjectContext,
+  unit: ResolvedUnit,
   target: { ssh: string },
   artifacts: Pick<UnitArtifacts, "links" | "network"> & {
     identity: string | null;
   },
 ): Promise<DestroyResult> {
   const { identity, links, network } = artifacts;
-  const unit = resolveUnit(ctx.key);
   const { source, fragment, service } = unit;
   const reason = unsupportedRetirement(unit, true);
   if (reason) {

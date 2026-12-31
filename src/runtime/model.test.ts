@@ -46,6 +46,7 @@ function invalid(value: unknown): never {
 
 const model = defineModel({
   name: "TestModel",
+  keySchema: z.string(),
   spec: SpecSchema,
   snapshotSpec: (spec) => ({ ...spec }),
   description: "model used by the defineModel tests",
@@ -174,6 +175,7 @@ it("model methods without args receive no args", async ({ expect }) => {
   let received: Record<string, unknown> | undefined;
   const noArgs = defineModel({
     name: "NoArgsModel",
+    keySchema: z.string(),
     spec: SpecSchema,
     snapshotSpec: (spec) => ({ ...spec }),
     refresh: {
@@ -198,6 +200,7 @@ it("model custom methods cannot replace lifecycle handlers", ({ expect }) => {
   expect(() =>
     defineModel({
       name: "InvalidModel",
+      keySchema: z.string(),
       spec: SpecSchema,
       snapshotSpec: (spec) => ({ ...spec }),
       refresh: {
@@ -274,6 +277,7 @@ it("refresh persists observation and status reads it without remote work", async
   let applyCalls = 0;
   const inspected = defineModel({
     name: "InspectedModel",
+    keySchema: z.string(),
     spec: SpecSchema,
     snapshotSpec: (spec) => ({ ...spec }),
     refresh: {
@@ -344,6 +348,7 @@ it("failed apply sanitizes errors and leaves the old observation marked stale", 
   const secret = "new-secret-value";
   const failing = defineModel({
     name: "FailingModel",
+    keySchema: z.string(),
     spec: SpecSchema,
     snapshotSpec: (spec) => ({ replicas: spec.replicas }),
     snapshotError: (error, spec) => modelErrorMessage(error, [spec.name]),
@@ -400,6 +405,7 @@ function managedFixture() {
   const remote = {
     id: null as number | null,
     applies: 0,
+    resolves: 0,
     probes: 0,
     removes: 0,
     drift: false,
@@ -414,21 +420,38 @@ function managedFixture() {
   };
   const owned = defineModel({
     name: "OwnedExample",
+    keySchema: z
+      .string()
+      .regex(/^[a-z]+\.[a-z]+$/)
+      .transform((raw) => {
+        const split = raw.indexOf(".");
+        return { project: raw.slice(0, split), appName: raw.slice(split + 1) };
+      }),
     spec: z.strictObject({
       target: z.string(),
       content: z.string(),
       preventDestroy: z.boolean().default(true),
     }),
+    resolveSpec: async (_ctx, spec, key) => {
+      remote.resolves++;
+      return { ...spec, project: key.project };
+    },
     snapshotSpec: ({ target }) => ({ target }),
     snapshotError: (error, { content }) => modelErrorMessage(error, [content]),
     refresh: {
-      handler: async () => {
+      handler: async ({ key, spec }) => {
         remote.probes++;
-        return { converged: !remote.drift, observed: { id: remote.id } };
+        return {
+          converged: !remote.drift,
+          observed: {
+            id: remote.id,
+            address: `${spec.project}/${key.appName}`,
+          },
+        };
       },
     },
     apply: {
-      handler: async ({ spec, management, managedBinding }) => {
+      handler: async ({ ctx, key, spec, management, managedBinding }) => {
         effects.push({ management, managedBinding });
         remote.applies++;
         const created = remote.id === null;
@@ -436,7 +459,11 @@ function managedFixture() {
         if (remote.failApply) {
           throw new TerminalError(`apply failed: ${spec.content}`);
         }
-        return { created };
+        return {
+          created,
+          address: `${key.project}/${key.appName}`,
+          raw: ctx.key,
+        };
       },
     },
     destroy: {
@@ -447,6 +474,10 @@ function managedFixture() {
       },
     },
     methods: {
+      appName: {
+        kind: "shared",
+        handler: async ({ key }) => key.appName,
+      },
       reset: {
         handler: async () => {
           remote.id = null;
@@ -489,7 +520,7 @@ function managedFixture() {
       },
     },
   });
-  const ctx = fakeContext("owned");
+  const ctx = fakeContext("server.owned");
   const model = modelRoutes(owned).object;
   const owner = "WorkflowOne";
   return {
@@ -508,6 +539,107 @@ function managedFixture() {
       }),
   };
 }
+
+it("requires a key schema whose input is a string", () => {
+  type Definition = Parameters<typeof defineModel>[0];
+  expectTypeOf<{ name: string }>().not.toExtend<
+    Pick<Definition, "keySchema">
+  >();
+  expectTypeOf<z.ZodNumber>().not.toExtend<Definition["keySchema"]>();
+});
+
+it("passes the transformed key to model methods without rewriting the address", async ({
+  expect,
+}) => {
+  const { apply, ctx, model, spec } = managedFixture();
+  expectTypeOf(model.appName).returns.toEqualTypeOf<Promise<string>>();
+
+  expect(await model.appName(ctx, { spec })).toBe("owned");
+  const { result, converged } = await apply(null);
+  expect(result).toEqual({
+    created: true,
+    raw: "server.owned",
+    address: "server/owned",
+  });
+  expect(converged).toBe(true);
+  expect((await model.status(ctx))?.observation?.observed).toEqual({
+    id: 1,
+    address: "server/owned",
+  });
+});
+
+it("rejects invalid keys before target resolution, model work, or writes", async ({
+  expect,
+}) => {
+  const { model, owner, spec, remote, request, effects } = managedFixture();
+  const ctx = fakeContext("unqualified");
+  const input = { spec };
+  for (const invoke of [
+    () => model.refresh(ctx, input),
+    () => model.apply(ctx, input),
+    () => model.destroy(ctx, input),
+    () => model.appName(ctx, input),
+    () => model.reset(ctx, input),
+    () => model.applyManaged(ctx, { owner, expectedVersion: null, input }),
+    () => model.overrideApply(ctx, { ...request, reason: "repair", input }),
+    () => model.destroyManaged(ctx, request),
+  ]) {
+    const invocation = invoke();
+    await expect(invocation).rejects.toThrow(TerminalError);
+    await expect(invocation).rejects.toThrow(/invalid model key/);
+  }
+  expect(remote).toMatchObject({
+    resolves: 0,
+    probes: 0,
+    applies: 0,
+    removes: 0,
+  });
+  expect(effects).toEqual([]);
+  expect(ctx.state.size).toBe(0);
+});
+
+it.for(["external", "owned"] as const)(
+  "inspects and releases a legacy %s claim without touching the target",
+  async (kind, { expect }) => {
+    const { model, ctx, remote, request, apply } = managedFixture();
+    const { claim } = await apply(null);
+    const legacy = fakeContext("unqualified");
+    const snapshot = await model.status(ctx);
+    legacy.state.set(RESOURCE_STATE_KEY, snapshot);
+    legacy.state.set("resource/ownership", {
+      target: request.target,
+      version: request.version,
+      claim: {
+        owner: request.owner,
+        phase: "reconciled",
+        protected: false,
+        binding:
+          kind === "external" ? { kind } : { kind, destroySpec: { id: 1 } },
+      },
+    });
+
+    expect(await model.status(legacy)).toEqual(snapshot);
+    expect(await model.ownershipStatus(legacy)).toMatchObject({
+      ...claim,
+      binding: kind,
+    });
+    await expect(model.destroyManaged(legacy, request)).rejects.toThrow(
+      /invalid model key/,
+    );
+    if (kind === "external") {
+      expect(await model.forgetManaged(legacy, request)).toMatchObject({
+        outcome: "forgotten",
+      });
+    } else {
+      expect(
+        await model.handoffManaged(legacy, { ...request, reason: "keep it" }),
+      ).toMatchObject({ outcome: "forgotten" });
+    }
+    expect(await model.ownershipStatus(legacy)).toBeNull();
+    expect(await model.status(legacy)).toBeNull();
+    expect(remote).toMatchObject({ id: 1, resolves: 1, removes: 0 });
+  },
+);
 
 it("rejects competing, stale, wrong-target, and unscoped mutations before effects", async ({
   expect,
