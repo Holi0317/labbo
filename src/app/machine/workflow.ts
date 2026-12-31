@@ -13,8 +13,7 @@ import { machineStorage } from "./storage.ts";
 
 export interface RunInput {
   /**
-   * Use a fresh ID for each run. Child workflow keys derive from it and
-   * cannot be reused for a new invocation.
+   * Use a fresh ID for each run. Child apply attempt IDs derive from it.
    */
   runId: string;
 }
@@ -28,26 +27,26 @@ export const machine = restate.workflow({
   handlers: {
     run: async (ctx: restate.WorkflowContext, input: RunInput) => {
       const id = (child: string) => `${input.runId}/${child}`;
-      await ctx.workflowClient(machineBootstrap, id("bootstrap")).run({});
+      await machineBootstrap.apply(ctx, id("bootstrap"), {});
 
       await restate.RestatePromise.all([
-        ctx.workflowClient(machineStorage, id("storage")).run({}),
-        ctx.workflowClient(appCaddy, id("caddy")).run({
+        machineStorage.apply(ctx, id("storage"), {}),
+        appCaddy.apply(ctx, id("caddy"), {
           restartContainer: false,
         }),
-        ctx.workflowClient(appPostgres, id("postgres")).run({}),
-        ctx.workflowClient(appValkey, id("valkey")).run({}),
-        ctx.workflowClient(appVictoriaMetrics, id("victoriametrics")).run({}),
+        appPostgres.apply(ctx, id("postgres"), {}),
+        appValkey.apply(ctx, id("valkey"), {}),
+        appVictoriaMetrics.apply(ctx, id("victoriametrics"), {}),
       ]);
 
       await restate.RestatePromise.all([
-        ctx.workflowClient(appZitadel, id("zitadel")).run({}),
-        ctx.workflowClient(appVictoriaLogs, id("victorialogs")).run({}),
-        ctx.workflowClient(appNextcloud, id("nextcloud")).run({}),
-        ctx.workflowClient(appJellyfin, id("jellyfin")).run({}),
+        appZitadel.apply(ctx, id("zitadel"), {}),
+        appVictoriaLogs.apply(ctx, id("victorialogs"), {}),
+        appNextcloud.apply(ctx, id("nextcloud"), {}),
+        appJellyfin.apply(ctx, id("jellyfin"), {}),
       ]);
 
-      await ctx.workflowClient(appGrafana, id("grafana")).run({});
+      await appGrafana.apply(ctx, id("grafana"), {});
     },
   },
 });

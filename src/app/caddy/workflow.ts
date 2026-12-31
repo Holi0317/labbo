@@ -1,3 +1,4 @@
+import * as z from "zod";
 import {
   caddyConfig,
   caddyIngress,
@@ -5,7 +6,7 @@ import {
 } from "../../resource/caddy/config.ts";
 import { file } from "../../resource/file/service.ts";
 import { podmanSecret } from "../../resource/podman/secret.ts";
-import { defineWorkflow, type WorkflowScope } from "../../runtime/workflow.ts";
+import { defineApp, type WorkflowScope } from "../../runtime/workflow.ts";
 import { site as grafanaSite } from "../grafana/site.ts";
 import { site as httpbinSite } from "../httpbin/site.ts";
 import { site as jellyfinSite } from "../jellyfin/site.ts";
@@ -19,12 +20,13 @@ import { dataDir } from "./data-dir.ts";
 import { containerfile, imageBuild } from "./image-build.ts";
 import { network } from "./network.ts";
 
-export interface RunInput {
+/** Per-attempt options for applying Caddy. */
+const CaddyApplyInputSchema = z.strictObject({
   /** Restart the container after config apply, e.g. after an image change. */
-  restartContainer: boolean;
+  restartContainer: z.boolean(),
   /** One-time adoption of the exact legacy configuration; never set on a fresh host. */
-  migrateExistingSites?: boolean;
-}
+  migrateExistingSites: z.boolean().optional(),
+});
 
 export interface RunSummary {
   digest: string;
@@ -33,9 +35,13 @@ export interface RunSummary {
   imageRebuilt: boolean;
 }
 
-export const appCaddy = defineWorkflow({
+export const appCaddy = defineApp({
   name: "AppCaddy",
-  run: async (scope: WorkflowScope, input: RunInput): Promise<RunSummary> => {
+  input: CaddyApplyInputSchema,
+  run: async (
+    scope: WorkflowScope,
+    input: z.output<typeof CaddyApplyInputSchema>,
+  ): Promise<RunSummary> => {
     await unit(scope, network);
     await unit(scope, dataDir);
     await scope.apply(podmanSecret, cloudflareSecret.key, {

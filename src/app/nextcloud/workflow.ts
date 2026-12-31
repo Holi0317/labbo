@@ -1,12 +1,14 @@
 import { podmanSecret } from "../../resource/podman/secret.ts";
 import { postgresDatabase } from "../../resource/postgres/database.ts";
 import { postgresRole } from "../../resource/postgres/role.ts";
-import { defineWorkflow, type WorkflowScope } from "../../runtime/workflow.ts";
+import {
+  defineApp,
+  EmptyAppInputSchema,
+  type WorkflowScope,
+} from "../../runtime/workflow.ts";
 import { database } from "./database.ts";
 import { dbSecret } from "./db-secret.ts";
 import { role } from "./role.ts";
-
-export type RunInput = Record<string, never>;
 
 export interface RunSummary {
   roleChanged: boolean;
@@ -18,9 +20,10 @@ export interface RunSummary {
  * Provision only the database login, database and Podman secret. This
  * workflow does not deploy a Nextcloud container, storage or ingress.
  */
-export const appNextcloud = defineWorkflow({
+export const appNextcloud = defineApp({
   name: "AppNextcloud",
-  run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {
+  input: EmptyAppInputSchema,
+  run: async (scope: WorkflowScope): Promise<RunSummary> => {
     const appliedRole = await scope.apply(postgresRole, role.key, {
       spec: role.spec,
     });

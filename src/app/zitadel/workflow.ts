@@ -3,7 +3,11 @@ import { caddySite } from "../../resource/caddy/site.ts";
 import { postgresDatabase } from "../../resource/postgres/database.ts";
 import { postgresRole } from "../../resource/postgres/role.ts";
 import { podmanSecret } from "../../resource/podman/secret.ts";
-import { defineWorkflow, type WorkflowScope } from "../../runtime/workflow.ts";
+import {
+  defineApp,
+  EmptyAppInputSchema,
+  type WorkflowScope,
+} from "../../runtime/workflow.ts";
 import { unit } from "../unit.ts";
 import { api } from "./api.ts";
 import { database } from "./database.ts";
@@ -14,8 +18,6 @@ import { role } from "./role.ts";
 import { adminPasswordSecret, masterKeySecret } from "./secrets.ts";
 import { site } from "./site.ts";
 
-export type RunInput = Record<string, never>;
-
 export interface RunSummary {
   roleChanged: boolean;
   databaseChanged: boolean;
@@ -25,9 +27,10 @@ export interface RunSummary {
   loginChanged: boolean;
 }
 
-export const appZitadel = defineWorkflow({
+export const appZitadel = defineApp({
   name: "AppZitadel",
-  run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {
+  input: EmptyAppInputSchema,
+  run: async (scope: WorkflowScope): Promise<RunSummary> => {
     await scope.call(caddyIngress, INGRESS_KEY, "requireReady");
     const appliedRole = await scope.apply(postgresRole, role.key, {
       spec: role.spec,

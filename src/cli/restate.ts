@@ -30,6 +30,7 @@ export async function invoke(
   mode: "call" | "send",
   target: [string, string, string],
   input: unknown,
+  idempotencyKey?: string,
 ): Promise<unknown> {
   const targetPath = target.map(encodeURIComponent).join("/");
   return requestJson(
@@ -38,6 +39,7 @@ export async function invoke(
     {
       method: "POST",
       body: input,
+      ...(idempotencyKey && { headers: { "Idempotency-Key": idempotencyKey } }),
       operation: `invoking ${target[0]}/${target[1]}/${target[2]}`,
     },
   );

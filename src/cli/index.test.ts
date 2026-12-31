@@ -55,7 +55,7 @@ it("model invocation encodes path keys and sends the supplied JSON", async ({
   expect(io.stderr).toEqual([]);
 });
 
-it("workflow runs are sent asynchronously unless --wait is requested", async ({
+it("app applies are sent asynchronously with an idempotency key", async ({
   expect,
 }) => {
   const requests: RecordedRequest[] = [];
@@ -68,14 +68,28 @@ it("workflow runs are sent asynchronously unless --wait is requested", async ({
   const io = dependencies(fetcher);
 
   const code = await runCli(
-    ["workflow", "AppCaddy", "caddy-2026-10-16", "--input", "{}"],
+    [
+      "workflow",
+      "apply",
+      "AppCaddy",
+      "caddy-2026-10-16",
+      "--input",
+      '{"restartContainer":false}',
+    ],
     io.overrides,
   );
 
   expect(code).toBe(0);
   expect(String(requests[0]?.input)).toBe(
-    "http://127.0.0.1:8080/restate/send/AppCaddy/caddy-2026-10-16/run",
+    "http://127.0.0.1:8080/restate/send/App/AppCaddy/apply",
   );
+  expect(new Headers(requests[0]?.init?.headers).get("Idempotency-Key")).toBe(
+    "caddy-2026-10-16",
+  );
+  expect(JSON.parse(String(requests[0]?.init?.body))).toEqual({
+    runId: "caddy-2026-10-16",
+    input: { restartContainer: false },
+  });
   expect(JSON.parse(io.stdout.join(""))).toEqual({
     invocationId: "inv_123",
     status: "Accepted",
@@ -93,17 +107,19 @@ it("workflow --wait calls request/response and honors an explicit handler", asyn
   const io = dependencies(fetcher);
 
   const code = await runCli(
-    ["workflow", "AppCaddy", "caddy-2026-10-16", "gate", "--wait"],
+    ["workflow", "Machine", "machine-2026-10-16", "gate", "--wait"],
     io.overrides,
   );
 
   expect(code).toBe(0);
   expect(String(requests[0]?.input)).toBe(
-    "http://127.0.0.1:8080/restate/call/AppCaddy/caddy-2026-10-16/gate",
+    "http://127.0.0.1:8080/restate/call/Machine/machine-2026-10-16/gate",
   );
 });
 
-it("workflow --send and --wait are mutually exclusive", async ({ expect }) => {
+it("workflow apply --send and --wait are mutually exclusive", async ({
+  expect,
+}) => {
   let called = false;
   const fetcher: typeof fetch = async () => {
     called = true;
@@ -112,7 +128,7 @@ it("workflow --send and --wait are mutually exclusive", async ({ expect }) => {
   const io = dependencies(fetcher);
 
   const code = await runCli(
-    ["workflow", "AppCaddy", "caddy-2026-10-16", "--send", "--wait"],
+    ["workflow", "apply", "AppCaddy", "caddy-2026-10-16", "--send", "--wait"],
     io.overrides,
   );
 
@@ -174,7 +190,7 @@ it.each([
     expect(code).toBe(0);
     expect(requests).toHaveLength(1);
     expect(String(requests[0]?.input)).toBe(
-      `http://restate.test:8080/restate/call/WorkflowOwner/AppCaddy%2Fchild/${operation}`,
+      `http://restate.test:8080/restate/call/App/AppCaddy%2Fchild/${operation}`,
     );
     expect(requests[0]?.init?.method).toBe("POST");
     expect(JSON.parse(String(requests[0]?.init?.body))).toEqual(body);
@@ -214,7 +230,7 @@ it.each([
   },
   {
     args: ["destroy", "AppCaddy", "--generation", "1", "--confirm", "appcaddy"],
-    error: /--confirm must exactly match the workflow name/,
+    error: /--confirm must exactly match the owner key/,
   },
 ])("workflow rejects $args without a request", async ({ args, error }) => {
   const fetcher = vi.fn<typeof fetch>();

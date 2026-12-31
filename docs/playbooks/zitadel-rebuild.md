@@ -9,11 +9,11 @@ provider or replace credentials just because login is failing.
 
 Check the [bootstrap inputs](../design/zitadel.md#recovery-material) in
 1Password. For a genuinely new instance, preserve old bootstrap material
-separately so Login cannot pick up a stale `login-client.pat`. Use a new run
-ID for each invocation; `--wait` waits for completion.
+separately so Login cannot pick up a stale `login-client.pat`. Use a new attempt
+ID for a new apply; `--wait` waits for completion.
 
 ```sh
-pnpm labbo workflow AppZitadel "zitadel-$(uuidgen)" --wait
+pnpm labbo workflow apply AppZitadel "zitadel-$(uuidgen)" --wait
 ```
 
 Check `https://auth.holi0317.net/.well-known/openid-configuration` for the
@@ -64,8 +64,8 @@ instead. If the host still has the old `jellyfin-oidc-client-secret`, follow
 before running `AppJellyfin`.
 
 ```sh
-pnpm labbo workflow AppGrafana "grafana-$(uuidgen)" --wait
-pnpm labbo workflow AppJellyfin "jellyfin-$(uuidgen)" --wait
+pnpm labbo workflow apply AppGrafana "grafana-$(uuidgen)" --wait
+pnpm labbo workflow apply AppJellyfin "jellyfin-$(uuidgen)" --wait
 ```
 
 Grafana restarts during apply. Recreate the Jellyfin container if it still

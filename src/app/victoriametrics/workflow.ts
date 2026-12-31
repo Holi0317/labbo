@@ -1,4 +1,8 @@
-import { defineWorkflow, type WorkflowScope } from "../../runtime/workflow.ts";
+import {
+  defineApp,
+  EmptyAppInputSchema,
+  type WorkflowScope,
+} from "../../runtime/workflow.ts";
 import { managedFile } from "../file.ts";
 import { unit } from "../unit.ts";
 import { configDir } from "./config-dir.ts";
@@ -8,17 +12,16 @@ import { network } from "./network.ts";
 import { nodeExporter } from "./node-exporter.ts";
 import { scrapeConfig } from "./scrape-config.ts";
 
-export type RunInput = Record<string, never>;
-
 export interface RunSummary {
   scrapeConfigDigest: string;
   containerChanged: boolean;
   nodeExporterChanged: boolean;
 }
 
-export const appVictoriaMetrics = defineWorkflow({
+export const appVictoriaMetrics = defineApp({
   name: "AppVictoriaMetrics",
-  run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {
+  input: EmptyAppInputSchema,
+  run: async (scope: WorkflowScope): Promise<RunSummary> => {
     await unit(scope, network);
     await unit(scope, dataDir);
     await unit(scope, configDir);

@@ -1,6 +1,10 @@
 import { aptPackages } from "../../resource/apt/packages.ts";
 import { aptRepository } from "../../resource/apt/repository.ts";
-import { defineWorkflow, type WorkflowScope } from "../../runtime/workflow.ts";
+import {
+  defineApp,
+  EmptyAppInputSchema,
+  type WorkflowScope,
+} from "../../runtime/workflow.ts";
 import { managedFile } from "../file.ts";
 import { unit } from "../unit.ts";
 import {
@@ -22,8 +26,6 @@ import { tailscaleRepo } from "./tailscale-repo.ts";
 import { journaldUnit, podmanPruneService, podmanPruneTimer } from "./units.ts";
 import { persistentMount } from "./mounts.ts";
 
-export type RunInput = Record<string, never>;
-
 export interface RunSummary {
   repositoryChanged: boolean;
   packagesInstalled: string[];
@@ -35,9 +37,10 @@ export interface RunSummary {
   journaldRestarted: boolean;
 }
 
-export const machineBootstrap = defineWorkflow({
+export const machineBootstrap = defineApp({
   name: "MachineBootstrap",
-  run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {
+  input: EmptyAppInputSchema,
+  run: async (scope: WorkflowScope): Promise<RunSummary> => {
     const repository = await scope.apply(aptRepository, tailscaleRepo.key, {
       spec: tailscaleRepo.spec,
     });

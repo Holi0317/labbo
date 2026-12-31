@@ -1,7 +1,11 @@
 import { postgresDatabase } from "../../resource/postgres/database.ts";
 import { postgresRole } from "../../resource/postgres/role.ts";
 import { podmanSecret } from "../../resource/podman/secret.ts";
-import { defineWorkflow, type WorkflowScope } from "../../runtime/workflow.ts";
+import {
+  defineApp,
+  EmptyAppInputSchema,
+  type WorkflowScope,
+} from "../../runtime/workflow.ts";
 import { checkContainerHealth } from "../podman.ts";
 import { unit } from "../unit.ts";
 import { container } from "./container.ts";
@@ -10,8 +14,6 @@ import { dataDir } from "./data-dir.ts";
 import { network } from "./network.ts";
 import { role } from "./role.ts";
 import { superuserSecret } from "./superuser-secret.ts";
-
-export type RunInput = Record<string, never>;
 
 export interface RunSummary {
   containerChanged: boolean;
@@ -22,9 +24,10 @@ export interface RunSummary {
 /**
  * Do not force a container restart: other applications share this database.
  */
-export const appPostgres = defineWorkflow({
+export const appPostgres = defineApp({
   name: "AppPostgres",
-  run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {
+  input: EmptyAppInputSchema,
+  run: async (scope: WorkflowScope): Promise<RunSummary> => {
     await unit(scope, dataDir);
     await unit(scope, network);
     await scope.apply(podmanSecret, superuserSecret.key, {

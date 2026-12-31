@@ -56,13 +56,23 @@ use. Keep the old runner on the host until rollback is no longer needed.
 ## Run and inspect
 
 For a full converge, use a **fresh workflow key and a fresh input `runId`**.
-The key identifies `Machine`; `runId` prefixes the child workflow keys.
+The key identifies `Machine`; `runId` prefixes the child app attempt IDs.
 Generate one new value for both on every run:
 
 ```sh
 run_id="machine-$(uuidgen)"
 pnpm labbo workflow Machine "$run_id" --input "{\"runId\":\"$run_id\"}"
 ```
+
+To converge one app instead, pass its stable owner key and a fresh attempt ID:
+
+```sh
+pnpm labbo workflow apply AppCaddy "caddy-$(uuidgen)" --input '{"restartContainer":false}' --wait
+```
+
+If submission is uncertain, resend the same attempt ID and input. Restate
+deduplicates it within the configured idempotency retention window. Use a new
+ID to run the app again, including after a completed failure.
 
 Submission returns an invocation ID, not a success verdict. Use `--wait` to
 wait for completion, or inspect the run and individual owners separately:
@@ -78,6 +88,14 @@ Model `status` reads the saved snapshot. `refresh` observes the remote resource
 and updates that snapshot. Neither is an apply plan. For recovery, `kill`
 terminates an invocation, `purge` removes its journal, and `state wipe` clears
 an object's stored state. None undoes remote changes.
+
+When upgrading from `WorkflowOwner`, stop submissions, let active invocations
+finish, and register the worker. Copy each `WorkflowOwner` object's state to
+the same key under `App` using the
+[Restate admin API](https://docs.restate.dev/admin-api/service/modify-service-state).
+Include owners with no app definition. Verify the copy before resuming
+submissions. No app apply is needed. Invocation history and idempotency keys
+stay at their old addresses; don't resubmit old attempts against `App`.
 
 ### PostgreSQL and Valkey readiness
 

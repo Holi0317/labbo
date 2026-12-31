@@ -14,18 +14,19 @@ import { runCli } from "../cli/index.ts";
 import { queryRows, sqlLiteral } from "../cli/restate.ts";
 import { defineModel } from "./model.ts";
 import {
-  defineWorkflow,
-  workflowOwner,
-  workflowDispatch,
+  createAppServices,
+  defineApp,
   type WorkflowOwnerStatus,
 } from "./workflow.ts";
 
-interface Selection {
-  keys: string[];
-  fail?: boolean;
-  drift?: boolean;
-  target?: string;
-}
+/** Resource selection for a disposable app attempt. */
+const SelectionSchema = z.strictObject({
+  keys: z.array(z.string()),
+  fail: z.boolean().optional(),
+  drift: z.boolean().optional(),
+  target: z.string().optional(),
+});
+type Selection = z.input<typeof SelectionSchema>;
 
 it("runs versioned cleanup against disposable files on real Restate", async ({
   expect,
@@ -46,6 +47,8 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
   };
   let loseRemovalConfirmation = true;
   const unlinkReached = Promise.withResolvers<void>();
+  const slowApplyStarted = Promise.withResolvers<void>();
+  const releaseSlowApply = Promise.withResolvers<void>();
   const fixture = defineModel({
     name: "DisposableFile",
     spec: z.strictObject({
@@ -63,6 +66,10 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
     apply: {
       handler: ({ ctx, key, createOnly }) =>
         ctx.run("create-file", async () => {
+          if (key === "slow") {
+            slowApplyStarted.resolve();
+            await releaseSlowApply.promise;
+          }
           const before = await identity(key);
           if (createOnly && before !== null) {
             throw new restate.TerminalError("retained file still exists");
@@ -121,10 +128,11 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
     },
   });
   const applySelection = (name: string, adoptFrom?: string[]) =>
-    defineWorkflow({
+    defineApp({
       name,
       adoptFrom,
-      run: async (scope, input: Selection) => {
+      input: SelectionSchema,
+      run: async (scope, input) => {
         await restate.RestatePromise.all(
           input.keys.map((key) =>
             scope.apply(fixture, key, {
@@ -142,37 +150,59 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
         return { selected: input.keys.length };
       },
     });
-  const child = applySelection("DisposableChild");
+  const child = applySelection("DisposableChild", ["DisposableDestination"]);
   const parent = applySelection("DisposableParent");
   const destination = applySelection("DisposableDestination", [
     "DisposableParent",
     "DisposableChild",
   ]);
+  const retiredDefinition = applySelection("DisposableRetired");
+  const { app, workflowDispatch } = createAppServices([
+    child,
+    parent,
+    destination,
+  ]);
   const orchestrator = restate.workflow({
     name: "DisposableOrchestrator",
     handlers: {
       run: async (ctx: restate.WorkflowContext) => {
-        await ctx
-          .workflowClient(child, `${ctx.key}-child`)
-          .run({ keys: ["child"] });
-        await ctx
-          .workflowClient(parent, `${ctx.key}-parent`)
-          .run({ keys: ["a", "b", "a"] });
+        await child.apply(ctx, `${ctx.key}-child`, { keys: ["child"] });
+        await parent.apply(ctx, `${ctx.key}-parent`, { keys: ["a", "b", "a"] });
         return {};
       },
+      seedRetired: restate.handlers.workflow.shared(
+        async (ctx: restate.WorkflowSharedContext) => {
+          const entry = async (key: string) => {
+            const { claim } = await ctx
+              .objectClient(fixture, key)
+              .applyManaged({
+                owner: "DisposableRetired",
+                expectedVersion: null,
+                input: {
+                  spec: { protected: false, drift: false, target: "retired" },
+                },
+              });
+            return { model: fixture.name, key, claim };
+          };
+          const pending = [await entry("retired-prune")];
+          const active = [
+            await entry("retired-keep"),
+            await entry("retired-destroy"),
+          ];
+          return {
+            generation: 12,
+            active,
+            pending,
+            attempted: [],
+            incompleteRun: null,
+          };
+        },
+      ),
     },
   });
   const endpoint = http2Server(
     restate.createEndpointHandler({
-      services: [
-        workflowOwner,
-        workflowDispatch,
-        fixture,
-        parent,
-        child,
-        destination,
-        orchestrator,
-      ],
+      services: [app, workflowDispatch, fixture, orchestrator],
     }),
   );
   const reservations = Array.from({ length: 3 }, () => createServer());
@@ -226,10 +256,15 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
       output += String(error);
     });
     const adminUrl = `http://127.0.0.1:${admin}`;
-    const request = async (port: number, path: string, input: unknown) =>
+    const request = async (
+      port: number,
+      path: string,
+      input: unknown,
+      headers?: Record<string, string>,
+    ) =>
       fetch(`http://127.0.0.1:${port}/${path}`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...headers },
         body: JSON.stringify(input),
         signal: AbortSignal.timeout(4000),
       });
@@ -253,8 +288,12 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
         `fixture registration failed: ${await registered.text()}\n${output}`,
       );
     }
-    async function call<T>(path: string, input: unknown = {}): Promise<T> {
-      const response = await request(ingress, path, input);
+    async function call<T>(
+      path: string,
+      input: unknown = {},
+      headers?: Record<string, string>,
+    ): Promise<T> {
+      const response = await request(ingress, path, input, headers);
       if (!response.ok) {
         throw new Error(`${path}: ${await response.text()}`);
       }
@@ -280,12 +319,34 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
       }
       return stdout ? (JSON.parse(stdout) as unknown) : null;
     }
-    const owner = "WorkflowOwner/DisposableParent";
+    const owner = "App/DisposableParent";
     const status = () => call<WorkflowOwnerStatus>(`${owner}/status`);
-    const run = (id: string, input: Selection) =>
-      call(`DisposableParent/${id}/run`, input);
+    const apply = (owner: string, runId: string, input: Selection) =>
+      call<{ ownership: WorkflowOwnerStatus }>(
+        `${owner}/apply`,
+        { runId, input },
+        { "Idempotency-Key": runId },
+      );
+    const run = (id: string, input: Selection) => apply(owner, id, input);
     await call("DisposableOrchestrator/first/run");
-    expect((await status()).active.map(({ key }) => key)).toEqual(["a", "b"]);
+    const first = await status();
+    expect(first.active.map(({ key }) => key)).toEqual(["a", "b"]);
+    await expect(
+      call(`${owner}/apply`, { runId: "invalid", input: { keys: [1] } }),
+    ).rejects.toThrow(/invalid input for DisposableParent/);
+    expect(await status()).toEqual(first);
+    expect(
+      await cli(
+        "workflow",
+        "apply",
+        "DisposableParent",
+        "first-parent",
+        "--wait",
+        "--input",
+        '{"keys":[]}',
+      ),
+    ).toMatchObject({ ownership: first });
+    expect(await status()).toEqual(first);
     await run("second", { keys: ["a"] });
     const missing = await status();
     expect(missing.pending.map(({ key }) => key)).toEqual(["b"]);
@@ -373,9 +434,9 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
     expect(await identity("a")).not.toBeNull();
     await run("leave-pending", { keys: ["protected"] });
     const source = await status();
-    const destinationOwner = "WorkflowOwner/DisposableDestination";
+    const destinationOwner = "App/DisposableDestination";
     const adopt = (id: string, input: Selection) =>
-      call(`DisposableDestination/${id}/run`, input);
+      apply(destinationOwner, id, input);
     await expect(
       adopt("wrong-target", { keys: ["a"], target: "wrong" }),
     ).rejects.toThrow(/recorded target/);
@@ -405,13 +466,13 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
     expect(newOwner.active.map(({ key }) => key)).toEqual(["a", "child"]);
     expect(
       (
-        await call<WorkflowOwnerStatus>("WorkflowOwner/DisposableChild/status")
+        await call<WorkflowOwnerStatus>("App/DisposableChild/status")
       ).active.map(({ key }) => key),
     ).toEqual([]);
     const childStatus = await call<WorkflowOwnerStatus>(
-      "WorkflowOwner/DisposableChild/status",
+      "App/DisposableChild/status",
     );
-    await call("WorkflowOwner/DisposableChild/destroy", {
+    await call("App/DisposableChild/destroy", {
       generation: childStatus.generation,
       confirm: "DisposableChild",
     });
@@ -421,6 +482,18 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
       confirm: "DisposableDestination",
     });
     expect(await identity("child")).toBeNull();
+
+    // Reciprocal adoption must not take either owner lock while waiting for the gate.
+    const childOwner = "App/DisposableChild";
+    await apply(childOwner, "before-swap", { keys: ["swap-child"] });
+    await adopt("before-swap", { keys: ["swap-destination"] });
+    const swapped = await Promise.all([
+      apply(childOwner, "swap", { keys: ["swap-destination"] }),
+      adopt("swap", { keys: ["swap-child"] }),
+    ]);
+    expect(
+      swapped.map(({ ownership }) => ownership.active.map(({ key }) => key)),
+    ).toEqual([["swap-destination"], ["swap-child"]]);
 
     await run("add-interruptible", { keys: ["protected", "interrupted"] });
     await run("drop-interruptible", { keys: ["protected"] });
@@ -464,6 +537,61 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
       ),
     ).toEqual([{ id: dispatched.invocationId }]);
     expect(await identity("interrupted")).toBeNull();
+
+    const slow = run("slow", { keys: ["slow", "protected"] });
+    try {
+      await Promise.race([slowApplyStarted.promise, slow]);
+      await apply(childOwner, "independent", {
+        keys: ["swap-destination", "independent"],
+      });
+      expect(await identity("independent")).not.toBeNull();
+      expect((await status()).incompleteRun).toBe("slow");
+    } finally {
+      releaseSlowApply.resolve();
+    }
+    await slow;
+
+    // Defining an app without listing it must not register it or block cleanup.
+    const retired = `App/${retiredDefinition.name}`;
+    const inventory = await call("DisposableOrchestrator/first/seedRetired");
+    const seeded = await request(admin, "services/App/state", {
+      object_key: "DisposableRetired",
+      new_state: {
+        "workflow/inventory": Array.from(
+          Buffer.from(JSON.stringify(inventory)),
+        ),
+      },
+    });
+    expect(seeded.status).toBe(202);
+    await expect
+      .poll(async () => {
+        const response = await request(ingress, `${retired}/status`, {});
+        return response.ok ? await response.json() : null;
+      })
+      .toMatchObject({
+        generation: 12,
+        active: [{ key: "retired-keep" }, { key: "retired-destroy" }],
+        pending: [{ key: "retired-prune" }],
+      });
+    await expect(apply(retired, "new-attempt", { keys: [] })).rejects.toThrow(
+      /unknown managed app/,
+    );
+    const pruned = await call<WorkflowOwnerStatus>(`${retired}/prune`, {
+      generation: 12,
+    });
+    const forgotten = await call<WorkflowOwnerStatus>(`${retired}/forget`, {
+      generation: pruned.generation,
+      model: fixture.name,
+      key: "retired-keep",
+      reason: "Keep the artifact from the removed app",
+    });
+    await call(`${retired}/destroy`, {
+      generation: forgotten.generation,
+      confirm: "DisposableRetired",
+    });
+    expect(await identity("retired-prune")).toBeNull();
+    expect(await identity("retired-keep")).not.toBeNull();
+    expect(await identity("retired-destroy")).toBeNull();
   } finally {
     if (server?.pid && server.exitCode === null) {
       const exited = once(server, "exit");

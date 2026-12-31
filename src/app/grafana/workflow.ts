@@ -7,7 +7,11 @@ import { zitadelGrant } from "../../resource/zitadel/grant.ts";
 import { zitadelOidcApp } from "../../resource/zitadel/oidc-app.ts";
 import { zitadelProject } from "../../resource/zitadel/project.ts";
 import { zitadelRole } from "../../resource/zitadel/role.ts";
-import { defineWorkflow, type WorkflowScope } from "../../runtime/workflow.ts";
+import {
+  defineApp,
+  EmptyAppInputSchema,
+  type WorkflowScope,
+} from "../../runtime/workflow.ts";
 import { managedFile } from "../file.ts";
 import { unit } from "../unit.ts";
 import { alertContactPoints } from "./alert-contact-points.ts";
@@ -29,8 +33,6 @@ import { role } from "./role.ts";
 import { adminPasswordSecret, dbPasswordSecret } from "./secrets.ts";
 import { site } from "./site.ts";
 
-export type RunInput = Record<string, never>;
-
 export interface RunSummary {
   oidcClientId: string;
   configDigest: string;
@@ -42,9 +44,10 @@ export interface RunSummary {
  * Restart Grafana to pick up provisioning and network changes before
  * publishing its Caddy site.
  */
-export const appGrafana = defineWorkflow({
+export const appGrafana = defineApp({
   name: "AppGrafana",
-  run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {
+  input: EmptyAppInputSchema,
+  run: async (scope: WorkflowScope): Promise<RunSummary> => {
     await scope.call(caddyIngress, INGRESS_KEY, "requireReady");
     await scope.apply(postgresRole, role.key, { spec: role.spec });
     await scope.apply(postgresDatabase, database.key, {

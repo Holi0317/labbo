@@ -1,4 +1,8 @@
-import { defineWorkflow, type WorkflowScope } from "../../runtime/workflow.ts";
+import {
+  defineApp,
+  EmptyAppInputSchema,
+  type WorkflowScope,
+} from "../../runtime/workflow.ts";
 import { managedFile } from "../file.ts";
 import { unit } from "../unit.ts";
 import { configDir } from "./config-dir.ts";
@@ -6,8 +10,6 @@ import { container } from "./container.ts";
 import { dataDir } from "./data-dir.ts";
 import { logShipper } from "./log-shipper.ts";
 import { vectorConfig } from "./vector-config.ts";
-
-export type RunInput = Record<string, never>;
 
 export interface RunSummary {
   vectorConfigDigest: string;
@@ -18,9 +20,10 @@ export interface RunSummary {
 /**
  * Both containers require the metrics network managed by AppVictoriaMetrics.
  */
-export const appVictoriaLogs = defineWorkflow({
+export const appVictoriaLogs = defineApp({
   name: "AppVictoriaLogs",
-  run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {
+  input: EmptyAppInputSchema,
+  run: async (scope: WorkflowScope): Promise<RunSummary> => {
     await unit(scope, dataDir);
     await unit(scope, configDir);
     const appliedVectorConfig = await managedFile(scope, vectorConfig);

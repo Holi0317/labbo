@@ -129,18 +129,25 @@ function addressId(address: Address) {
 }
 
 const inventoryKey = "workflow/inventory";
-const program = new Map<
-  string,
-  {
-    run: (scope: WorkflowScope, input: unknown) => Promise<object>;
-    adoptFrom: ReadonlySet<string>;
-  }
->();
-/** Single-use workflow invocation ID and its input. */
-const RunInputSchema = z.strictObject({
+const appServiceName = "App";
+
+interface AppDefinition {
+  name: string;
+  prepare: (input: unknown) => (scope: WorkflowScope) => Promise<object>;
+  adoptFrom: ReadonlySet<string>;
+}
+
+type AppRegistry = ReadonlyMap<string, AppDefinition>;
+
+/** A managed app apply attempt and its app-specific input. */
+const AppApplyRequestSchema = z.strictObject({
   runId: z.string().min(1),
   input: z.unknown(),
 });
+
+/** Apply input for apps with no per-attempt options. */
+export const EmptyAppInputSchema = z.strictObject({});
+
 /** Expected inventory generation for a cleanup operation. */
 const GenerationInputSchema = z.strictObject({
   generation: z.int().nonnegative(),
@@ -263,12 +270,16 @@ async function settleTransfer(
   return claim;
 }
 
-async function transferOut(ctx: restate.ObjectContext, input: unknown) {
+async function transferOut(
+  ctx: restate.ObjectContext,
+  input: unknown,
+  apps: AppRegistry,
+) {
   const parsed = OwnerTransferInputSchema.safeParse(input);
   if (
     !parsed.success ||
     parsed.data.owner !== ctx.key ||
-    !program.get(parsed.data.to)?.adoptFrom.has(ctx.key)
+    !apps.get(parsed.data.to)?.adoptFrom.has(ctx.key)
   ) {
     throw new restate.TerminalError(
       "workflow transfer is not authorized by adoptFrom",
@@ -315,15 +326,11 @@ async function transferOut(ctx: restate.ObjectContext, input: unknown) {
   return await settleTransfer(ctx, state, request);
 }
 
-async function runOwned(ctx: restate.ObjectContext, input: unknown) {
-  const execution = RunInputSchema.safeParse(input);
-  if (!execution.success) {
-    throw new restate.TerminalError("invalid workflow run input");
-  }
-  const definition = program.get(ctx.key);
-  if (!definition) {
-    throw new restate.TerminalError(`unknown workflow: ${ctx.key}`);
-  }
+async function runOwned(
+  ctx: restate.ObjectContext,
+  runId: string,
+  run: (scope: WorkflowScope) => Promise<object>,
+) {
   const previous = await ctx.get<Inventory>(inventoryKey);
   if (previous?.outgoing) {
     await settleTransfer(ctx, previous, previous.outgoing);
@@ -343,7 +350,7 @@ async function runOwned(ctx: restate.ObjectContext, input: unknown) {
     pending: previous?.pending ?? [],
     attempted: previous?.attempted ?? [],
     generation: (previous?.generation ?? 0) + 1,
-    incompleteRun: execution.data.runId,
+    incompleteRun: runId,
   };
   ctx.set(inventoryKey, state);
 
@@ -413,7 +420,7 @@ async function runOwned(ctx: restate.ObjectContext, input: unknown) {
   let result;
   let settled;
   try {
-    result = await definition.run(scope, execution.data.input);
+    result = await run(scope);
   } finally {
     if (calls.length > 0) {
       settled = await restate.RestatePromise.allSettled(
@@ -678,29 +685,18 @@ async function forget(ctx: restate.ObjectContext, input: unknown) {
   };
 }
 
-export const workflowOwner = restate.object({
-  name: "WorkflowOwner",
-  handlers: {
-    run: restate.handlers.object.exclusive({ ingressPrivate: true }, runOwned),
-    transferOut: restate.handlers.object.exclusive(
-      { ingressPrivate: true },
-      transferOut,
-    ),
-    status: restate.handlers.object.shared(
-      async (ctx: restate.ObjectSharedContext) =>
-        report(ctx.key, await readInventory(ctx)),
-    ),
-    prune: (ctx: restate.ObjectContext, input: unknown) =>
-      retire(ctx, input, false),
-    destroy: (ctx: restate.ObjectContext, input: unknown) =>
-      retire(ctx, input, true),
-    forget,
-  },
-});
+function getProgram(apps: AppRegistry, owner: string) {
+  const definition = apps.get(owner);
+  if (!definition) {
+    throw new restate.TerminalError(`unknown managed app: ${owner}`);
+  }
+  return definition;
+}
 
 async function applyResource(
   ctx: restate.ObjectContext,
   request: ResourceApplyRequest,
+  apps: AppRegistry,
 ) {
   const { owner, model, key, input, previouslyTracked } = request;
   const address = { model, key };
@@ -711,7 +707,7 @@ async function applyResource(
     null,
   );
   if (before && before.owner !== owner) {
-    if (!program.get(owner)?.adoptFrom.has(before.owner)) {
+    if (!apps.get(owner)?.adoptFrom.has(before.owner)) {
       throw new restate.TerminalError(
         `${model}/${key} is claimed by ${before.owner}`,
       );
@@ -729,7 +725,7 @@ async function applyResource(
     }
     before = await call<Address & TransferRequest, ClaimStatus>(
       ctx,
-      { model: "WorkflowOwner", key: before.owner },
+      { model: appServiceName, key: before.owner },
       "transferOut",
       {
         ...address,
@@ -755,60 +751,122 @@ async function applyResource(
   );
 }
 
-// Acquire this before entering a destination owner; only runs that can call
-// another owner need it. This prevents A→B and B→A from deadlocking.
-export const workflowDispatch = restate.object({
-  name: "WorkflowDispatch",
-  options: { ingressPrivate: true },
-  handlers: {
-    apply: applyResource,
-    run: async (
-      ctx: restate.ObjectContext,
-      input: { owner: string; runId: string; input: unknown },
-    ): Promise<object> =>
-      await ctx
-        .objectClient(workflowOwner, input.owner)
-        .run({ runId: input.runId, input: input.input }),
-  },
-});
+/** Bind an explicit set of app definitions to the two shared runtime services. */
+export function createAppServices(definitions: readonly AppDefinition[]) {
+  const apps = new Map<string, AppDefinition>();
+  for (const definition of definitions) {
+    if (apps.has(definition.name)) {
+      throw new Error(`duplicate managed app: ${definition.name}`);
+    }
+    apps.set(definition.name, definition);
+  }
 
-/** The public single-use workflow delegates work to a serial, stable owner. */
-export function defineWorkflow<
-  const Name extends string,
-  Input,
-  Result extends object,
->({
-  name,
-  run,
-  adoptFrom = [],
-}: {
-  name: Name;
-  run: (scope: WorkflowScope, input: Input) => Promise<Result>;
-  adoptFrom?: readonly string[];
-}) {
-  if (program.has(name)) {
-    throw new Error(`duplicate managed workflow: ${name}`);
-  }
-  const sources = new Set(adoptFrom);
-  if (sources.has(name)) {
-    throw new Error("adoptFrom cannot name the workflow itself");
-  }
-  program.set(name, {
-    run: (scope, input) => run(scope, input as Input),
-    adoptFrom: sources,
-  });
-  return restate.workflow({
-    name,
+  const app = restate.object({
+    name: appServiceName,
     handlers: {
-      run: async (ctx: restate.WorkflowContext, input: Input) => {
-        const request = { runId: ctx.key, input };
-        const outcome = sources.size
-          ? await ctx
+      // Shared so callers can take the transfer gate before the exclusive owner lock.
+      apply: restate.handlers.object.shared(
+        async (
+          ctx: restate.ObjectSharedContext,
+          input: unknown,
+        ): Promise<object> => {
+          const execution = AppApplyRequestSchema.safeParse(input);
+          if (!execution.success) {
+            throw new restate.TerminalError("invalid app apply request");
+          }
+          if (getProgram(apps, ctx.key).adoptFrom.size > 0) {
+            return await ctx
               .objectClient(workflowDispatch, "transfer")
-              .run({ ...request, owner: name })
-          : await ctx.objectClient(workflowOwner, name).run(request);
-        return outcome as Result & { ownership: WorkflowOwnerStatus };
-      },
+              .run({ ...execution.data, owner: ctx.key });
+          }
+          return await ctx.objectClient(app, ctx.key).run(execution.data);
+        },
+      ),
+      run: restate.handlers.object.exclusive(
+        { ingressPrivate: true },
+        (
+          ctx: restate.ObjectContext,
+          { runId, input }: z.output<typeof AppApplyRequestSchema>,
+        ) => runOwned(ctx, runId, getProgram(apps, ctx.key).prepare(input)),
+      ),
+      transferOut: restate.handlers.object.exclusive(
+        { ingressPrivate: true },
+        (ctx: restate.ObjectContext, input: unknown) =>
+          transferOut(ctx, input, apps),
+      ),
+      status: restate.handlers.object.shared(
+        async (ctx: restate.ObjectSharedContext) =>
+          report(ctx.key, await readInventory(ctx)),
+      ),
+      prune: (ctx: restate.ObjectContext, input: unknown) =>
+        retire(ctx, input, false),
+      destroy: (ctx: restate.ObjectContext, input: unknown) =>
+        retire(ctx, input, true),
+      forget,
     },
   });
+
+  // Acquire the gate before entering the destination owner to prevent A→B/B→A deadlocks.
+  const workflowDispatch = restate.object({
+    name: "WorkflowDispatch",
+    options: { ingressPrivate: true },
+    handlers: {
+      apply: (ctx: restate.ObjectContext, request: ResourceApplyRequest) =>
+        applyResource(ctx, request, apps),
+      run: async (
+        ctx: restate.ObjectContext,
+        input: { owner: string; runId: string; input: unknown },
+      ): Promise<object> =>
+        await ctx
+          .objectClient(app, input.owner)
+          .run({ runId: input.runId, input: input.input }),
+    },
+  });
+  return { app, workflowDispatch };
+}
+
+/** Define an app and its typed apply client without registering it. */
+export function defineApp<Schema extends z.ZodType, Result extends object>({
+  name,
+  run,
+  input: schema,
+  adoptFrom = [],
+}: {
+  name: string;
+  run: (scope: WorkflowScope, input: z.output<Schema>) => Promise<Result>;
+  input: Schema;
+  adoptFrom?: readonly string[];
+}) {
+  const sources = new Set(adoptFrom);
+  if (sources.has(name)) {
+    throw new Error("adoptFrom cannot name the app itself");
+  }
+  return {
+    name,
+    run,
+    prepare(input: unknown) {
+      const parsed = schema.safeParse(input);
+      if (!parsed.success) {
+        throw new restate.TerminalError(
+          `invalid input for ${name}: ${z.prettifyError(parsed.error)}`,
+        );
+      }
+      return (scope: WorkflowScope) => run(scope, parsed.data);
+    },
+    adoptFrom: sources,
+    apply(ctx: restate.Context, runId: string, input: z.input<Schema>) {
+      return ctx.genericCall<
+        z.output<typeof AppApplyRequestSchema>,
+        Result & { ownership: WorkflowOwnerStatus }
+      >({
+        service: appServiceName,
+        key: name,
+        method: "apply",
+        parameter: { runId, input },
+        inputSerde: restate.serde.json,
+        outputSerde: restate.serde.json,
+        idempotencyKey: encodeURIComponent(runId),
+      });
+    },
+  };
 }

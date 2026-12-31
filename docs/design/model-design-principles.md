@@ -16,11 +16,12 @@ graph. Workflows express ordering directly: await prerequisites and run
 independent work in parallel.
 
 Use [`defineModel`](../../src/runtime/model.ts) for the lifecycle and
-[`defineWorkflow`](../../src/runtime/workflow.ts) for orchestration. A workflow's
-`scope.apply` declares a resource, even when nothing changes. Reads, `scope.call`
-and internal model calls do not. For example, `SystemdUnit` uses `File` to
-install its source. Don't also declare that file in the workflow: two model
-addresses do not share a lock just because they write the same path.
+[`defineApp`](../../src/runtime/workflow.ts) for managed orchestration. Add each
+app definition to the explicit registry in [the worker](../../src/worker.ts).
+An app's `scope.apply` declares a resource, even when nothing changes. Reads,
+`scope.call` and internal model calls do not. For example, `SystemdUnit` uses
+`File` to install its source. Don't also declare that file in the workflow:
+two model addresses do not share a lock just because they write the same path.
 `SystemdUnit` must still recognize its source file at removal time. Track
 the artifacts a model owns, not every model it calls.
 
@@ -78,14 +79,16 @@ state. Observations must already be safe to store.
 
 Distinguish three identities:
 
-- A **run** has a single-use workflow key.
-- The **owner** is the workflow service name. Its inventory survives runs and
-  changes of parent. Child workflows keep their own inventories.
+- An **attempt** uses a per-app idempotency key. `Machine` itself still has a
+  single-use workflow key.
+- The **owner** is a stable `App` object key, such as `AppCaddy`.
+  Its inventory survives attempts, parent changes, and removal of the app
+  definition.
 - A **resource address** is the model name and key. One claim at that address
   records the owner, resolved target and version. The target guards against
   redirecting a key to another host or provider instance.
 
-`WorkflowOwner` serializes runs and cleanup for one owner. `WorkflowDispatch`
+`App` serializes runs and cleanup for one owner. `WorkflowDispatch`
 serializes managed applies for each owner and resource address. Runs with
 `adoptFrom` also pass through a shared gate **before** entering the destination
 owner so two owners cannot each hold their own lock while waiting for the other.
@@ -111,9 +114,9 @@ artifact. Opt into [managed calls](../../src/runtime/ownership.ts) with
 > a short note here with the order of runs, what changed in both inventories
 > and any recovery steps needed, even if the transfer did not finish.
 
-Moving code into a helper doesn't change ownership. Renaming or splitting a
-workflow does. Set `adoptFrom` on the destination to the previous service names
-and move the declarations. A direct managed apply can transfer those claims
+Moving code into a helper doesn't change ownership. Renaming or splitting an
+owner does. Set `adoptFrom` on the destination to the previous owner keys and
+move the declarations. A direct managed apply can transfer those claims
 before mutation, even on a no-op. It cannot change the target or adopt an
 arbitrary remote object. Check both inventories before removing `adoptFrom`.
 
@@ -132,18 +135,18 @@ neither ownership nor deletion rights.
 to active inventory. Missing declarations become pending; redeclaring one
 cancels its pending removal. Reconcile incomplete runs before cleanup.
 
-Review `pnpm labbo workflow status <workflow>` first. Use its current generation
+Review `pnpm labbo workflow status <owner>` first. Use its current generation
 with the [workflow commands](../../src/cli/commands/workflow.ts):
 
 - `prune` processes pending batches oldest first, reversing first-dispatch
   order within each batch. `destroy` then also processes active entries in
-  reverse order and requires the exact workflow name as confirmation. Neither
-  traverses child workflows.
+  reverse order and requires the exact owner key as confirmation. Neither
+  traverses other app inventories.
 - Automatic cleanup forgets verified external assertions and destroys owned
   artifacts only when supported. Unknown, unreconciled or protected claims
   block cleanup. A routine apply cannot lift recorded protection.
 - To retain an artifact, stop declaring it and explicitly hand off its active
-  or pending entry with `pnpm labbo workflow forget <workflow> <model> <key>
+  or pending entry with `pnpm labbo workflow forget <owner> <model> <key>
   --generation N --reason <text>`. This checks the recorded binding and
   protections without contacting the target. Like `terraform state rm`, it
   ends management immediately without deleting the artifact. Leaving the

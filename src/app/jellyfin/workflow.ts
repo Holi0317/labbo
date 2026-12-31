@@ -5,7 +5,11 @@ import { zitadelGrant } from "../../resource/zitadel/grant.ts";
 import { zitadelOidcApp } from "../../resource/zitadel/oidc-app.ts";
 import { zitadelProject } from "../../resource/zitadel/project.ts";
 import { zitadelRole } from "../../resource/zitadel/role.ts";
-import { defineWorkflow, type WorkflowScope } from "../../runtime/workflow.ts";
+import {
+  defineApp,
+  EmptyAppInputSchema,
+  type WorkflowScope,
+} from "../../runtime/workflow.ts";
 import { unit } from "../unit.ts";
 import { container } from "./container.ts";
 import { dataDir } from "./data-dir.ts";
@@ -18,8 +22,6 @@ import { accessRole } from "./role-access.ts";
 import { adminRole } from "./role-admin.ts";
 import { site } from "./site.ts";
 
-export type RunInput = Record<string, never>;
-
 export interface RunSummary {
   oidcClientId: string;
   containerChanged: boolean;
@@ -28,9 +30,10 @@ export interface RunSummary {
 /**
  * Do not force a restart on apply: it would interrupt active streams.
  */
-export const appJellyfin = defineWorkflow({
+export const appJellyfin = defineApp({
   name: "AppJellyfin",
-  run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {
+  input: EmptyAppInputSchema,
+  run: async (scope: WorkflowScope): Promise<RunSummary> => {
     await scope.call(caddyIngress, INGRESS_KEY, "requireReady");
     await scope.apply(zitadelProject, project.key, {
       spec: project.spec,

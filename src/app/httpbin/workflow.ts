@@ -1,11 +1,13 @@
 import { caddyIngress, INGRESS_KEY } from "../../resource/caddy/config.ts";
 import { caddySite } from "../../resource/caddy/site.ts";
-import { defineWorkflow, type WorkflowScope } from "../../runtime/workflow.ts";
+import {
+  defineApp,
+  EmptyAppInputSchema,
+  type WorkflowScope,
+} from "../../runtime/workflow.ts";
 import { unit } from "../unit.ts";
 import { container } from "./container.ts";
 import { site } from "./site.ts";
-
-export type RunInput = Record<string, never>;
 
 export interface RunSummary {
   digest: string;
@@ -14,9 +16,10 @@ export interface RunSummary {
   siteChanged: boolean;
 }
 
-export const appHttpbin = defineWorkflow({
+export const appHttpbin = defineApp({
   name: "AppHttpbin",
-  run: async (scope: WorkflowScope, _input: RunInput): Promise<RunSummary> => {
+  input: EmptyAppInputSchema,
+  run: async (scope: WorkflowScope): Promise<RunSummary> => {
     await scope.call(caddyIngress, INGRESS_KEY, "requireReady");
     const appliedContainer = await unit(scope, container);
     const deployment = await scope.apply(caddySite, site.key, {

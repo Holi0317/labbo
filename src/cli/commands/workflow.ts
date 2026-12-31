@@ -18,11 +18,11 @@ export function workflowCommand(
     .copyInheritedSettings(parent)
     .enablePositionalOptions()
     .description(
-      "Invoke a workflow or manage its owned resources; each workflow run id is single-use",
+      "Run Machine or apply and manage resources owned by keyed apps",
     )
     .addHelpText(
       "after",
-      "\nExamples:\n  labbo workflow AppCaddy caddy-deploy-20261016 --input '{\"restartContainer\":false}'\n  labbo workflow status AppCaddy",
+      "\nExamples:\n  labbo workflow apply AppCaddy caddy-deploy-20261016 --input '{\"restartContainer\":false}'\n  labbo workflow status AppCaddy",
     )
     .addOption(inputOption())
     .addOption(inputFileOption())
@@ -31,14 +31,10 @@ export function workflowCommand(
     .option("--wait", "Wait for completion (request/response)")
     .argument(
       "<workflow>",
-      "Workflow service name, e.g. AppCaddy",
+      "Workflow service name, e.g. Machine",
       parsePositional,
     )
-    .argument(
-      "<key>",
-      "Workflow id; single-use, encode a run id like caddy#run-3",
-      parsePositional,
-    )
+    .argument("<key>", "Single-use workflow ID", parsePositional)
     .argument("[handler]", "Handler name", parsePositional, "run")
     .action(async (workflow, key, handler, opts) => {
       if (opts.send === true && opts.wait === true) {
@@ -56,6 +52,41 @@ export function workflowCommand(
       printJson(dependencies.stdout, result);
     });
 
+  workflow.addCommand(
+    new Command("apply")
+      .copyInheritedSettings(workflow)
+      .description(
+        "Apply an app (reuse the attempt ID only to retry submission)",
+      )
+      .addOption(inputOption())
+      .addOption(inputFileOption())
+      .addOption(ingressUrlOption())
+      .option("--send", "Submit asynchronously (default)")
+      .option("--wait", "Wait for completion (request/response)")
+      .argument("<app>", "App owner key, e.g. AppCaddy", parsePositional)
+      .argument(
+        "<attempt>",
+        "Unique ID for this apply attempt",
+        parsePositional,
+      )
+      .action(async (app, attempt, opts) => {
+        const options = { ...workflow.opts(), ...opts };
+        if (options.send && options.wait) {
+          throw new Error("--send and --wait are mutually exclusive");
+        }
+        const input = await readInput(options, dependencies);
+        const result = await invoke(
+          dependencies.fetch,
+          resolveIngressUrl(options.ingressUrl, dependencies.env),
+          options.wait ? "call" : "send",
+          ["App", app, "apply"],
+          { runId: attempt, input },
+          encodeURIComponent(attempt),
+        );
+        printJson(dependencies.stdout, result);
+      }),
+  );
+
   type Operation = "status" | "prune" | "destroy" | "forget";
 
   function ownerCommand(operation: Operation, description: string) {
@@ -63,7 +94,7 @@ export function workflowCommand(
       .copyInheritedSettings(workflow)
       .description(description)
       .addOption(ingressUrlOption())
-      .argument("<workflow>", "Exact workflow name", parsePositional);
+      .argument("<owner>", "Exact owner key", parsePositional);
   }
 
   async function callOwner(
@@ -89,7 +120,7 @@ export function workflowCommand(
         dependencies.env,
       ),
       "call",
-      ["WorkflowOwner", name, operation],
+      ["App", name, operation],
       input,
     );
     printJson(dependencies.stdout, result);
@@ -124,12 +155,12 @@ export function workflowCommand(
         parseGeneration,
       )
       .requiredOption(
-        "--confirm <workflow>",
-        "Exact workflow name to confirm retirement",
+        "--confirm <owner>",
+        "Exact owner key to confirm retirement",
       )
       .action((name, opts) => {
         if (opts.confirm !== name) {
-          throw new Error("--confirm must exactly match the workflow name");
+          throw new Error("--confirm must exactly match the owner key");
         }
         return callOwner("destroy", name, opts.ingressUrl, {
           generation: opts.generation,

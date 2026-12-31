@@ -1,32 +1,18 @@
 import { TerminalError } from "@restatedev/restate-sdk";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { assertOk, type SshStepInput } from "../resource/ssh/step.ts";
-import type { defineWorkflow, WorkflowScope } from "../runtime/workflow.ts";
+import type { WorkflowScope } from "../runtime/workflow.ts";
 import { appPostgres } from "./postgres/workflow.ts";
 import { appValkey } from "./valkey/workflow.ts";
 
-type WorkflowDefinition = Parameters<typeof defineWorkflow>[0];
-
-const workflows = vi.hoisted(() => new Map<string, WorkflowDefinition>());
-
-vi.mock("../runtime/workflow.ts", async (importOriginal) => {
-  const runtime = await importOriginal<{
-    defineWorkflow: typeof defineWorkflow;
-  }>();
-  return {
-    ...runtime,
-    defineWorkflow(definition: WorkflowDefinition) {
-      workflows.set(definition.name, definition);
-      return runtime.defineWorkflow(definition);
-    },
-  };
-});
-
 it.each([
-  [appPostgres.name, "postgres", ["PostgresRole", "PostgresDatabase"]],
-  [appValkey.name, "valkey", ["ValkeyUser"]],
-])("%s gates repeated runs", async (name, container, resources) => {
-  const workflow = workflows.get(name)!;
+  {
+    app: appPostgres,
+    container: "postgres",
+    resources: ["PostgresRole", "PostgresDatabase"],
+  },
+  { app: appValkey, container: "valkey", resources: ["ValkeyUser"] },
+])("$app.name gates repeated runs", async ({ app, container, resources }) => {
   const events: string[] = [];
   let exitCode = 0;
   const scope = {
@@ -54,12 +40,12 @@ it.each([
     }),
   } as unknown as WorkflowScope;
 
-  await workflow.run(scope, {});
+  await app.run(scope, {});
   expect(events).toEqual(["healthcheck", ...resources]);
 
   for (exitCode of [1, 125]) {
     events.length = 0;
-    const result = workflow.run(scope, {});
+    const result = app.run(scope, {});
     await expect(result).rejects.toBeInstanceOf(TerminalError);
     expect(events).toEqual(["healthcheck"]);
   }
