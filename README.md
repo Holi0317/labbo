@@ -97,6 +97,30 @@ Include owners with no app definition. Verify the copy before resuming
 submissions. No app apply is needed. Invocation history and idempotency keys
 stay at their old addresses; don't resubmit old attempts against `App`.
 
+### Rename a resource key
+
+Use `state mv` to rename a key within one model without touching the provider:
+
+```sh
+pnpm labbo state mv PostgresDatabase grafana.database grafana
+```
+
+Prepare the declaration change so the new key still refers to the **same
+provider object**. This command does not validate the new key against the
+model or change a database name, file path, or other provider identity.
+
+Pause workflow submissions and all state writes, let outstanding Restate
+invocations and admin mutations finish, and take a backup before moving.
+The destination must have neither stored state nor App inventory references.
+Reconcile any unfinished operation affecting the resource before trying again.
+
+The command copies the resource's KV state and claim, updates its App
+inventory and advances the inventory generation, then clears the old key
+after verifying the copy. Invocation history and idempotency keys stay put.
+The move is not atomic: if it fails, keep writes paused and inspect both keys
+and the App inventory before completing the move or restoring the backup.
+Resume only with the updated declarations in use.
+
 ### PostgreSQL and Valkey readiness
 
 Systemd waits for a healthy container on startup. Each PostgreSQL and Valkey

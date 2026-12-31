@@ -118,7 +118,7 @@ export async function queryRows(
   const result = await requestJson(fetcher, appendPath(adminUrl, "/query"), {
     method: "POST",
     body: { query },
-    operation: "querying Restate invocation state",
+    operation: "querying Restate state",
     headers: { accept: "application/json" },
   });
   return QueryResultSchema.parse(result).rows;

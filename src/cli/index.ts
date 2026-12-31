@@ -4,7 +4,7 @@ import { killCommand } from "./commands/kill.ts";
 import { modelCommand } from "./commands/model.ts";
 import { purgeCommand } from "./commands/purge.ts";
 import { runsCommand } from "./commands/runs.ts";
-import { stateWipeCommand } from "./commands/state.ts";
+import { stateMoveCommand, stateWipeCommand } from "./commands/state.ts";
 import { statusCommand } from "./commands/status.ts";
 import { workflowCommand } from "./commands/workflow.ts";
 import { defaultDependencies, type CliDependencies } from "./dependencies.ts";
@@ -30,6 +30,7 @@ export async function runCli(
     .command("state")
     .description("Manage virtual-object state");
   state.addCommand(stateWipeCommand(dependencies).copyInheritedSettings(state));
+  state.addCommand(stateMoveCommand(dependencies).copyInheritedSettings(state));
   program.addCommand(modelCommand(dependencies).copyInheritedSettings(program));
   program.addCommand(workflowCommand(dependencies, program));
   for (const command of [

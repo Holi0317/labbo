@@ -448,6 +448,7 @@ it.each<[string[], string]>([
   [["--help"], "Labbo Restate control CLI"],
   [["help", "state"], "Manage virtual-object state"],
   [["help", "state", "wipe"], "labbo state wipe File"],
+  [["help", "state", "mv"], "labbo state mv PostgresDatabase"],
   [["workflow", "-h"], "--input-file"],
 ])("renders help for %j without dispatching", async (argv, text) => {
   const io = dependencies(async () => {
@@ -479,6 +480,30 @@ it.each<[string[], RegExp]>([
   [["state", "wipe", "File", "key", "extra"], /too many arguments/],
   [["state", "wipe", "File"], /missing required argument/],
   [["state", "wipe", "File", "key", "--bogus"], /Unknown option/],
+  [
+    [
+      "state",
+      "mv",
+      "PostgresDatabase.grafana.database",
+      "PostgresDatabase.grafana",
+    ],
+    /missing required argument/,
+  ],
+  [
+    ["state", "mv", "PostgresDatabase", "grafana", "grafana"],
+    /keys must differ/,
+  ],
+  [
+    [
+      "state",
+      "mv",
+      "PostgresDatabase",
+      "grafana.database",
+      "grafana",
+      "--allow-cross-type",
+    ],
+    /Unknown option/,
+  ],
   [["runs", "--limit"], /argument missing/],
   [["runs", "--limit=1001"], /1000/],
   [["runs", "--status=invalid"], /Allowed choices/],

@@ -11,6 +11,7 @@ import {
   type HandoffReceipt,
   type TransferRequest,
 } from "./ownership.ts";
+import { appServiceName, inventoryKey } from "./state-keys.ts";
 
 type ManagedApply<Handlers> = Handlers extends { applyManaged: infer F }
   ? F
@@ -127,9 +128,6 @@ export interface WorkflowOwnerStatus {
 function addressId(address: Address) {
   return JSON.stringify([address.model, address.key]);
 }
-
-const inventoryKey = "workflow/inventory";
-const appServiceName = "App";
 
 interface AppDefinition {
   name: string;

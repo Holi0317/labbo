@@ -367,6 +367,9 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
       key: "new",
     });
     await expect(
+      cli("state", "mv", fixture.name, "a", "new-a"),
+    ).rejects.toThrow(/unfinished workflow operation/);
+    await expect(
       call(`${owner}/prune`, { generation: failed.generation }),
     ).rejects.toThrow(/incomplete workflow run/);
     await run("drift", { keys: ["a"], drift: true });
@@ -542,6 +545,9 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
     const slow = run("slow", { keys: ["slow", "protected"] });
     try {
       await Promise.race([slowApplyStarted.promise, slow]);
+      await expect(
+        cli("state", "mv", fixture.name, "slow", "new-slow"),
+      ).rejects.toThrow(/unfinished Restate invocation/);
       await apply(childOwner, "independent", {
         keys: ["swap-destination", "independent"],
       });
@@ -577,13 +583,53 @@ it("runs versioned cleanup against disposable files on real Restate", async ({
     await expect(apply(retired, "new-attempt", { keys: [] })).rejects.toThrow(
       /unknown managed app/,
     );
+    const oldKey = "retired-keep";
+    const newKey = "/retired.path/owner's-file";
+    const modelStatus = (key: string) =>
+      call(`${fixture.name}/${encodeURIComponent(key)}/status`);
+    const claimStatus = (key: string) =>
+      call(`${fixture.name}/${encodeURIComponent(key)}/ownershipStatus`);
+    const beforeMove = await call<WorkflowOwnerStatus>(`${retired}/status`);
+    const oldState = await modelStatus(oldKey);
+    const oldClaim = await claimStatus(oldKey);
+    await expect(
+      cli("state", "mv", fixture.name, "missing", newKey),
+    ).rejects.toThrow(/source .* has no state/);
+    await expect(
+      cli("state", "mv", fixture.name, oldKey, "retired-destroy"),
+    ).rejects.toThrow(/destination .* already has state/);
+    expect(await modelStatus(oldKey)).toEqual(oldState);
+    expect(await modelStatus(newKey)).toBeNull();
+    expect(await call(`${retired}/status`)).toEqual(beforeMove);
+    expect(
+      await cli("state", "mv", fixture.name, oldKey, newKey, "--json"),
+    ).toEqual({
+      model: fixture.name,
+      from: oldKey,
+      to: newKey,
+      owner: "DisposableRetired",
+    });
+    expect(await modelStatus(oldKey)).toBeNull();
+    expect(await claimStatus(oldKey)).toBeNull();
+    expect(await modelStatus(newKey)).toEqual(oldState);
+    expect(await claimStatus(newKey)).toEqual(oldClaim);
+    expect(await call(`${retired}/status`)).toEqual({
+      ...beforeMove,
+      generation: beforeMove.generation + 1,
+      active: [{ ...beforeMove.active[0], key: newKey }, beforeMove.active[1]],
+    });
+    expect(await identity(oldKey)).not.toBeNull();
+    expect(await identity(newKey)).toBeNull();
+    await expect(
+      call(`${retired}/prune`, { generation: beforeMove.generation }),
+    ).rejects.toThrow(/stale workflow generation/);
     const pruned = await call<WorkflowOwnerStatus>(`${retired}/prune`, {
-      generation: 12,
+      generation: beforeMove.generation + 1,
     });
     const forgotten = await call<WorkflowOwnerStatus>(`${retired}/forget`, {
       generation: pruned.generation,
       model: fixture.name,
-      key: "retired-keep",
+      key: newKey,
       reason: "Keep the artifact from the removed app",
     });
     await call(`${retired}/destroy`, {

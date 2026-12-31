@@ -5,7 +5,8 @@ import {
 } from "@restatedev/restate-sdk";
 import * as z from "zod";
 
-const STATE_KEY = "resource/ownership";
+import { ownershipKey } from "./state-keys.ts";
+
 /** Positive version of an existing resource claim. */
 const ClaimVersionSchema = z.int().positive();
 /** Workflow service name that owns a resource claim. */
@@ -172,9 +173,9 @@ export function createModelOwnership<
 ) {
   type Projected = z.output<DestroySpec>;
   const read = (ctx: ObjectSharedContext) =>
-    ctx.get<Ownership<Projected>>(STATE_KEY);
+    ctx.get<Ownership<Projected>>(ownershipKey);
   const write = (ctx: ObjectContext, state: Ownership<Projected>) =>
-    ctx.set(STATE_KEY, state);
+    ctx.set(ownershipKey, state);
 
   function checkTarget(existing: Ownership<Projected> | null, target: string) {
     if (existing && existing.target !== target) {
