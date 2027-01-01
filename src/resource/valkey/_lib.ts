@@ -2,7 +2,7 @@ import { TerminalError } from "@restatedev/restate-sdk";
 import * as z from "zod";
 import type { ExclusiveHandlerContext } from "../../runtime/model.ts";
 import * as zu from "../../zod-utils/index.ts";
-import { sshTarget } from "../ssh/service.ts";
+import { sshTarget } from "../ssh/ssh.model.ts";
 import { configuredSshProfile } from "../ssh/target.ts";
 
 /** Connection settings for managing ACLs over Valkey's container-local Unix socket. */

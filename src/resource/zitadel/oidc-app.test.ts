@@ -4,7 +4,7 @@ import {
   observedOidcWire,
   oidcDrift,
   ZitadelOidcAppSpecSchema,
-} from "./oidc-app.ts";
+} from "./oidc-app.model.ts";
 
 /** A resolved confidential-Basic client shaped like the jellyfin instance. */
 function basicSpec() {

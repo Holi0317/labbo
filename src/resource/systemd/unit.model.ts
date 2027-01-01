@@ -3,8 +3,8 @@ import * as z from "zod";
 import { sha256 } from "../../common/checksum.ts";
 import { defineModel, modelErrorMessage } from "../../runtime/model.ts";
 import { SecretReferencesSchema } from "../../secrets/store.ts";
-import { file, identifyFile } from "../file/service.ts";
-import { sshTarget } from "../ssh/service.ts";
+import { file, identifyFile } from "../file/file.model.ts";
+import { sshTarget } from "../ssh/ssh.model.ts";
 import { resolveSshPin } from "../ssh/target.ts";
 import {
   matchesLinks,

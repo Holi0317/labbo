@@ -1,4 +1,4 @@
-import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
+import type { SystemdUnitResource } from "../../resource/systemd/unit.model.ts";
 
 /**
  * Use a DSN rather than separate database settings. Without an admin

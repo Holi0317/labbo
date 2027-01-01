@@ -13,9 +13,9 @@ import type { ObjectContext } from "@restatedev/restate-sdk";
 import { afterEach, expect, it, vi } from "vitest";
 import { modelRoutes, RESOURCE_STATE_KEY } from "../../runtime/model.ts";
 import { secretStore } from "../../secrets/store.ts";
-import type { SshPipeArgsInput } from "../ssh/service.ts";
+import type { SshPipeArgsInput } from "../ssh/ssh.model.ts";
 import { SshStepSchema, type SshStepInput } from "../ssh/step.ts";
-import { podmanSecret, type PodmanSecretSpecInput } from "./secret.ts";
+import { podmanSecret, type PodmanSecretSpecInput } from "./secret.model.ts";
 
 const secret = "db-password";
 const secretId = "a".repeat(25);

@@ -1,4 +1,4 @@
-import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
+import type { SystemdUnitResource } from "../../resource/systemd/unit.model.ts";
 
 /**
  * The OIDC app supplies the client ID. The SSO plugin receives the matching

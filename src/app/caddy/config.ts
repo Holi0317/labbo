@@ -1,4 +1,4 @@
-import type { CaddyConfigSpecInput } from "../../resource/caddy/config.ts";
+import type { CaddyConfigSpecInput } from "../../resource/caddy/config.model.ts";
 
 export const ingressConfig: CaddyConfigSpecInput = {
   dynamicDns: {

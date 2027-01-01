@@ -1,4 +1,4 @@
-import type { ZitadelOidcAppResource } from "../../resource/zitadel/oidc-app.ts";
+import type { ZitadelOidcAppResource } from "../../resource/zitadel/oidc-app.model.ts";
 
 export const oidcApp: ZitadelOidcAppResource = {
   key: "grafana.oidc-app",

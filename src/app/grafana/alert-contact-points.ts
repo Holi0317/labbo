@@ -1,4 +1,4 @@
-import type { FileResource } from "../../resource/file/service.ts";
+import type { FileResource } from "../../resource/file/file.model.ts";
 
 /**
  * Keep the Telegram chat ID quoted in the file. Grafana's provisioning

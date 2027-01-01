@@ -47,9 +47,9 @@ termination ([Tailscale #18381](https://github.com/tailscale/tailscale/issues/18
 
 ## Shared changes and recovery
 
-One [reconciler](../../src/resource/caddy/config.ts) combines all sites into
-`caddy.json` and `tailscale-serve.service`. Retiring one site preserves the
-shared artifacts. The reconciler refuses conflicting Serve state; withdraw
+One [reconciler](../../src/resource/caddy/reconciliation.ts) combines all sites
+into `caddy.json` and `tailscale-serve.service`. Retiring one site preserves
+the shared artifacts. The reconciler refuses conflicting Serve state; withdraw
 the old host before reusing a service identity for a different hostname.
 
 For a running deployment, it validates changed JSON with the Caddy image,

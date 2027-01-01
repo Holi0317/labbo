@@ -1,7 +1,8 @@
 import { TerminalError } from "@restatedev/restate-sdk";
 import * as z from "zod";
 import { defineModel } from "../../runtime/model.ts";
-import { caddyIngress, INGRESS_KEY, type CaddyDeployStatus } from "./config.ts";
+import { caddyIngress, INGRESS_KEY } from "./ingress.model.ts";
+import type { CaddyDeployStatus } from "./reconciliation.ts";
 import { SiteSchema } from "./schema.ts";
 
 /** Site definition with optional protection against resource destruction. */

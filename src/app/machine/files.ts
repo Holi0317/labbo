@@ -1,4 +1,4 @@
-import type { FileResource } from "../../resource/file/service.ts";
+import type { FileResource } from "../../resource/file/file.model.ts";
 
 export const aptAutoclean: FileResource = {
   key: "/etc/apt/apt.conf.d/99-autoclean",

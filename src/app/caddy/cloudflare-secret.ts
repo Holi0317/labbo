@@ -1,4 +1,4 @@
-import type { PodmanSecretResource } from "../../resource/podman/secret.ts";
+import type { PodmanSecretResource } from "../../resource/podman/secret.model.ts";
 
 /**
  * Caddy needs the Cloudflare token both during config validation and at

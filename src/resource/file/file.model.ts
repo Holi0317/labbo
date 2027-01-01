@@ -16,7 +16,7 @@ import {
   parseUnblockedResult,
   RemoteRemovalResultSchema,
 } from "../remote-result.ts";
-import { sshTarget } from "../ssh/service.ts";
+import { sshTarget } from "../ssh/ssh.model.ts";
 import type { SshStepInput } from "../ssh/step.ts";
 import { FileModeSchema, GidSchema, UidSchema } from "../ssh/unix.ts";
 import { resolveSshPin } from "../ssh/target.ts";

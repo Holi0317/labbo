@@ -1,4 +1,4 @@
-import type { FileResource } from "../../resource/file/service.ts";
+import type { FileResource } from "../../resource/file/file.model.ts";
 
 export const dashboardProvider: FileResource = {
   key: "/etc/grafana/provisioning/dashboards/provider.yml",

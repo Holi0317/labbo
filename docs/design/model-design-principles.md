@@ -4,6 +4,15 @@ A model manages one kind of resource. A workflow decides which resources an
 application needs and in what order. Put models in `src/resource/`, declarations
 and workflows in `src/app/`, and register services in [the worker](../../src/worker.ts).
 
+## File naming guideline
+
+- Organize files via `src/resource/<domain>/`
+- Each model should have their model under `*.model.ts`. For example, SystemdUnit modle should be in `src/resource/systemd/unit.model.ts`
+- The `*.model.ts` must be where `defineModel` is called, but it can contain and optionally export other symbols as well
+- If the domain name is the model name, name it as the same name as domain. For example, use `file/file.model.ts`
+- If the file grew too big, or needs to share function with other models within or cross domain, put them in other files under the `<domain>` directory.
+  Filename for shared functions should describe area it covers. Avoid generic `utils.ts` or `lib.ts` whenever possible
+
 ## Choosing a resource boundary
 
 Split resources when they can change owners or be retired independently.
@@ -52,7 +61,7 @@ unchanged source file. Skipping compilation then would leave stale terminfo.
 
 A script isn't a transaction. Choose the guarantee the operation needs:
 
-- Replace a [file](../../src/resource/file/service.ts) atomically so readers
+- Replace a [file](../../src/resource/file/file.model.ts) atomically so readers
   never see a partial write.
 - Check network identity and consumers on the host immediately before removal.
   A separately journaled probe could replay an obsolete answer.

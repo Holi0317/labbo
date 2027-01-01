@@ -1,4 +1,4 @@
-import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
+import type { SystemdUnitResource } from "../../resource/systemd/unit.model.ts";
 
 export const configDir: SystemdUnitResource = {
   key: "victorialogs-vector-config-dir.service",

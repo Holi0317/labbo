@@ -1,6 +1,6 @@
-import { podmanSecret } from "../../resource/podman/secret.ts";
-import { postgresDatabase } from "../../resource/postgres/database.ts";
-import { postgresRole } from "../../resource/postgres/role.ts";
+import { podmanSecret } from "../../resource/podman/secret.model.ts";
+import { postgresDatabase } from "../../resource/postgres/database.model.ts";
+import { postgresRole } from "../../resource/postgres/role.model.ts";
 import {
   defineApp,
   EmptyAppInputSchema,

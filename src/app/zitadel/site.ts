@@ -1,4 +1,4 @@
-import type { CaddySiteResource } from "../../resource/caddy/site.ts";
+import type { CaddySiteResource } from "../../resource/caddy/site.model.ts";
 
 export const site: CaddySiteResource = {
   key: "zitadel",

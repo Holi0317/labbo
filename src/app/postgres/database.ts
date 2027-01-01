@@ -1,4 +1,4 @@
-import type { PostgresDatabaseResource } from "../../resource/postgres/database.ts";
+import type { PostgresDatabaseResource } from "../../resource/postgres/database.model.ts";
 
 /**
  * The default postgres database is created by initdb and cannot be

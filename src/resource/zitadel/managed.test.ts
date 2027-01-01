@@ -7,10 +7,10 @@ import type {
   ZitadelApiCall,
   ZitadelTargetInput,
 } from "./api.ts";
-import { zitadelGrant } from "./grant.ts";
-import { zitadelOidcApp } from "./oidc-app.ts";
-import { zitadelProject } from "./project.ts";
-import { zitadelRole } from "./role.ts";
+import { zitadelGrant } from "./grant.model.ts";
+import { zitadelOidcApp } from "./oidc-app.model.ts";
+import { zitadelProject } from "./project.model.ts";
+import { zitadelRole } from "./role.model.ts";
 
 const store = vi.hoisted(() => ({
   inspect: vi.fn(),

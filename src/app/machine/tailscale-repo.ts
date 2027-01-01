@@ -1,4 +1,4 @@
-import type { AptRepositoryResource } from "../../resource/apt/repository.ts";
+import type { AptRepositoryResource } from "../../resource/apt/repository.model.ts";
 
 export const tailscaleRepo: AptRepositoryResource = {
   key: "tailscale",

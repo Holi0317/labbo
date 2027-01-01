@@ -1,4 +1,4 @@
-import type { ZitadelProjectResource } from "../../resource/zitadel/project.ts";
+import type { ZitadelProjectResource } from "../../resource/zitadel/project.model.ts";
 
 export const project: ZitadelProjectResource = {
   key: "grafana.project",

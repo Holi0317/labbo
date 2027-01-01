@@ -1,4 +1,4 @@
-import type { ValkeyUserResource } from "../../resource/valkey/user.ts";
+import type { ValkeyUserResource } from "../../resource/valkey/user.model.ts";
 
 /**
  * Reserve database 0 for administration and 1–15 for consumers. These are

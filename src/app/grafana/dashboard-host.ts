@@ -1,4 +1,4 @@
-import type { FileResource } from "../../resource/file/service.ts";
+import type { FileResource } from "../../resource/file/file.model.ts";
 
 export const dashboardHost: FileResource = {
   key: "/etc/grafana/dashboards/host-overview.json",

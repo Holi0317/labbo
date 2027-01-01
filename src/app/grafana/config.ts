@@ -1,4 +1,4 @@
-import type { FileResource } from "../../resource/file/service.ts";
+import type { FileResource } from "../../resource/file/file.model.ts";
 
 export function config(clientId: string): FileResource {
   return {

@@ -1,6 +1,6 @@
 # Design: Shared remote execution
 
-The [`Ssh` model](../../src/resource/ssh/service.ts) owns SSH connections,
+The [`Ssh` model](../../src/resource/ssh/ssh.model.ts) owns SSH connections,
 host key checks, runner installation and journaled execution. Domain models
 use its methods rather than opening connections or shelling out to `ssh`,
 `scp` or `rsync`. They own command ordering, idempotence, readiness checks

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { TerminalError } from "@restatedev/restate-sdk";
 import * as z from "zod";
-import type { SshTarget } from "../ssh/service.ts";
+import type { SshTarget } from "../ssh/ssh.model.ts";
 import type { Link } from "./enablement.ts";
 import type { Layout } from "./layout.ts";
 

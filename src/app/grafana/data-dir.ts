@@ -1,4 +1,4 @@
-import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
+import type { SystemdUnitResource } from "../../resource/systemd/unit.model.ts";
 
 export const dataDir: SystemdUnitResource = {
   key: "grafana-data-dir.service",

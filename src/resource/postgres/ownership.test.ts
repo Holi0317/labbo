@@ -2,8 +2,8 @@ import type { ObjectContext } from "@restatedev/restate-sdk";
 import { describe, it, vi } from "vitest";
 import { modelRoutes } from "../../runtime/model.ts";
 import { deploymentSshConfig } from "../ssh/profiles.ts";
-import { postgresDatabase } from "./database.ts";
-import { postgresRole } from "./role.ts";
+import { postgresDatabase } from "./database.model.ts";
+import { postgresRole } from "./role.model.ts";
 
 const fingerprint = `SHA256:${"a".repeat(43)}`;
 const password = "test-role-password";

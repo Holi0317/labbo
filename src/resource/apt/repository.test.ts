@@ -1,14 +1,14 @@
 import { it } from "vitest";
 import type * as restate from "@restatedev/restate-sdk";
 import { sha256 } from "../../common/checksum.ts";
-import { file } from "../file/service.ts";
+import { file } from "../file/file.model.ts";
 import { modelRoutes } from "../../runtime/model.ts";
 import { ownershipKey } from "../../runtime/state-keys.ts";
 import {
   aptRepository,
   listFilePath,
   type AptRepositorySpec,
-} from "./repository.ts";
+} from "./repository.model.ts";
 
 const DESIRED = `# Tailscale packages for debian trixie
 deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main

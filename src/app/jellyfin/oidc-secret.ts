@@ -1,4 +1,4 @@
-import type { PodmanSecretResource } from "../../resource/podman/secret.ts";
+import type { PodmanSecretResource } from "../../resource/podman/secret.model.ts";
 
 export const oidcSecretRef = "jellyfin/oidc-client-secret";
 

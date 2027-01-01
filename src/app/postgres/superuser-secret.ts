@@ -1,4 +1,4 @@
-import type { PodmanSecretResource } from "../../resource/podman/secret.ts";
+import type { PodmanSecretResource } from "../../resource/podman/secret.model.ts";
 
 /**
  * POSTGRES_PASSWORD only takes effect at initdb. Rotate the password on

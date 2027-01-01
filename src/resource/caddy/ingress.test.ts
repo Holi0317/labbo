@@ -2,9 +2,9 @@ import type * as restate from "@restatedev/restate-sdk";
 import { it } from "vitest";
 import { sha256 } from "../../common/checksum.ts";
 import { modelRoutes } from "../../runtime/model.ts";
-import { file } from "../file/service.ts";
-import { systemdUnit } from "../systemd/unit.ts";
-import { caddyIngress, INGRESS_KEY } from "./config.ts";
+import { file } from "../file/file.model.ts";
+import { systemdUnit } from "../systemd/unit.model.ts";
+import { caddyIngress, INGRESS_KEY } from "./ingress.model.ts";
 import { renderInventory } from "./render.ts";
 import { InventorySchema } from "./schema.ts";
 

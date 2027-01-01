@@ -1,5 +1,8 @@
-import { caddyIngress, INGRESS_KEY } from "../../resource/caddy/config.ts";
-import { caddySite } from "../../resource/caddy/site.ts";
+import {
+  caddyIngress,
+  INGRESS_KEY,
+} from "../../resource/caddy/ingress.model.ts";
+import { caddySite } from "../../resource/caddy/site.model.ts";
 import {
   defineApp,
   EmptyAppInputSchema,

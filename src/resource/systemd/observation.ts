@@ -1,10 +1,10 @@
 import type * as restate from "@restatedev/restate-sdk";
 import * as z from "zod";
-import { file } from "../file/service.ts";
-import { sshTarget, type SshTarget } from "../ssh/service.ts";
+import { file } from "../file/file.model.ts";
+import { sshTarget, type SshTarget } from "../ssh/ssh.model.ts";
 import type { ResolvedUnit } from "./layout.ts";
 import { parseSystemctlShow } from "./properties.ts";
-import type { SystemdUnitSpec } from "./unit.ts";
+import type { SystemdUnitSpec } from "./unit.model.ts";
 
 type UnitExec = SshTarget["exec"];
 

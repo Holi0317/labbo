@@ -1,4 +1,4 @@
-import type { AptPackagesResource } from "../../resource/apt/packages.ts";
+import type { AptPackagesResource } from "../../resource/apt/packages.model.ts";
 
 export const bootstrapPackages: AptPackagesResource = {
   key: "athena/bootstrap",

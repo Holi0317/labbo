@@ -15,10 +15,10 @@ import { expect as assert, it } from "vitest";
 import type * as restate from "@restatedev/restate-sdk";
 import { TerminalError } from "@restatedev/restate-sdk";
 import { modelRoutes } from "../../runtime/model.ts";
-import { file, FileSpecSchema } from "../file/service.ts";
+import { file, FileSpecSchema } from "../file/file.model.ts";
 import type { SshStepInput } from "../ssh/step.ts";
 import { resolveUnit } from "./layout.ts";
-import { systemdUnit, type SystemdUnitSpec } from "./unit.ts";
+import { systemdUnit, type SystemdUnitSpec } from "./unit.model.ts";
 
 const linkScript = readFileSync(
   new URL("./unit-links.py", import.meta.url),

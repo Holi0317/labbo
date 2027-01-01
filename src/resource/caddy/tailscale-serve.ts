@@ -1,7 +1,7 @@
 import { TerminalError, type ObjectContext } from "@restatedev/restate-sdk";
 import * as z from "zod";
 import * as zu from "../../zod-utils/index.ts";
-import { systemdUnit, type UnitApplyResult } from "../systemd/unit.ts";
+import { systemdUnit, type UnitApplyResult } from "../systemd/unit.model.ts";
 import type { Exec } from "./deployment.ts";
 import type { Inventory } from "./schema.ts";
 

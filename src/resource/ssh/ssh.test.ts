@@ -3,7 +3,7 @@ import type * as restate from "@restatedev/restate-sdk";
 import { TerminalError } from "@restatedev/restate-sdk";
 import { modelRoutes } from "../../runtime/model.ts";
 import type { SshProfile } from "./profiles.ts";
-import { createSshModel, SshPipeArgsSchema } from "./service.ts";
+import { createSshModel, SshPipeArgsSchema } from "./ssh.model.ts";
 import type { SshTransport } from "./transport.ts";
 
 const FINGERPRINT = `SHA256:${"A".repeat(43)}`;

@@ -1,4 +1,4 @@
-import type { ZitadelGrantResource } from "../../resource/zitadel/grant.ts";
+import type { ZitadelGrantResource } from "../../resource/zitadel/grant.model.ts";
 
 export const adminGrant: ZitadelGrantResource = {
   key: "grafana.grant.admin",

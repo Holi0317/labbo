@@ -1,4 +1,4 @@
-import type { PostgresDatabaseResource } from "../../resource/postgres/database.ts";
+import type { PostgresDatabaseResource } from "../../resource/postgres/database.model.ts";
 
 export const database: PostgresDatabaseResource = {
   key: "nextcloud.database",

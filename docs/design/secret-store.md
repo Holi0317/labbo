@@ -85,11 +85,11 @@ the secret, not in a naming prefix or a second inventory.
   [Zitadel master key](zitadel.md#recovery-material).
 
 The store currently has no operation to update or delete a vault item.
-[Podman secret refresh](../../src/resource/podman/secret.ts) checks existence,
-not content. Apply can replace a bound secret, but it does not recreate the
-consumer. To adopt a replacement, recreate the consuming container and verify
-it can use the credential. Do not replace the secret out of band behind an
-existing ownership binding.
+[Podman secret refresh](../../src/resource/podman/secret.model.ts) checks
+existence, not content. Apply can replace a bound secret, but it does not
+recreate the consumer. To adopt a replacement, recreate the consuming
+container and verify it can use the credential. Do not replace the secret
+out of band behind an existing ownership binding.
 
 If a workflow must retire a vault item, model it as a separate owned resource
 bound to the stable workflow owner, not a run ID or issuer metadata.

@@ -16,7 +16,7 @@ import { TerminalError } from "@restatedev/restate-sdk";
 import { dashboardHost } from "../../app/grafana/dashboard-host.ts";
 import { sha256 } from "../../common/checksum.ts";
 import { modelRoutes } from "../../runtime/model.ts";
-import { file, FileSpecSchema, type FileSpec } from "./service.ts";
+import { file, FileSpecSchema, type FileSpec } from "./file.model.ts";
 
 const operation = readFileSync(
   new URL("./file-operation.py", import.meta.url),

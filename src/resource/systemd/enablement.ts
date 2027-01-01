@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import * as z from "zod";
-import { FileIdentitySchema } from "../file/service.ts";
-import type { SshTarget } from "../ssh/service.ts";
+import { FileIdentitySchema } from "../file/file.model.ts";
+import type { SshTarget } from "../ssh/ssh.model.ts";
 import type { Layout } from "./layout.ts";
 
 type UnitExec = SshTarget["exec"];

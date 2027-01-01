@@ -310,6 +310,14 @@ export type Inventory = z.output<typeof InventorySchema>;
 export type PublicSite = z.output<typeof PublicSiteSchema>;
 export type TailnetSite = z.output<typeof TailnetSiteSchema>;
 
+/** Optional legacy inventory used to seed the shared ingress. */
+export const MigrationArgsSchema = z.strictObject({
+  migrate: InventorySchema.optional(),
+});
+
+/** UUID identifying a resource incarnation. */
+export const IncarnationSchema = z.uuid();
+
 /** Rendered Caddy JSON with its digest and included site names. */
 export const RenderedConfigSchema = z.strictObject({
   digest: zu.sha256Hex(),

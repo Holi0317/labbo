@@ -1,11 +1,11 @@
 import * as z from "zod";
+import { caddyConfig } from "../../resource/caddy/config.model.ts";
 import {
-  caddyConfig,
   caddyIngress,
   INGRESS_KEY,
-} from "../../resource/caddy/config.ts";
-import { file } from "../../resource/file/service.ts";
-import { podmanSecret } from "../../resource/podman/secret.ts";
+} from "../../resource/caddy/ingress.model.ts";
+import { file } from "../../resource/file/file.model.ts";
+import { podmanSecret } from "../../resource/podman/secret.model.ts";
 import { defineApp, type WorkflowScope } from "../../runtime/workflow.ts";
 import { site as grafanaSite } from "../grafana/site.ts";
 import { site as httpbinSite } from "../httpbin/site.ts";

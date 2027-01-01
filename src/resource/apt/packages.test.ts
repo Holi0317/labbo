@@ -1,7 +1,7 @@
 import { it } from "vitest";
 import type * as restate from "@restatedev/restate-sdk";
 import { modelRoutes } from "../../runtime/model.ts";
-import { aptPackages, type AptPackagesSpec } from "./packages.ts";
+import { aptPackages, type AptPackagesSpec } from "./packages.model.ts";
 
 interface ScriptCall {
   run: { script: string };

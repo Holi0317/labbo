@@ -1,4 +1,4 @@
-import type { ZitadelGrantResource } from "../../resource/zitadel/grant.ts";
+import type { ZitadelGrantResource } from "../../resource/zitadel/grant.model.ts";
 
 /**
  * Grant both roles: AdminRoles does not bypass the plugin's Roles check.

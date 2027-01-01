@@ -5,8 +5,8 @@ import {
   FileIdentitySchema,
   identifyFile,
   removeFile,
-} from "../file/service.ts";
-import { sshTarget } from "../ssh/service.ts";
+} from "../file/file.model.ts";
+import { sshTarget } from "../ssh/ssh.model.ts";
 import {
   LinkSchema,
   matchesLinks,

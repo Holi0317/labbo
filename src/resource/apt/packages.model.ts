@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { defineModel, modelErrorMessage } from "../../runtime/model.ts";
-import { sshTarget, type SshTarget } from "../ssh/service.ts";
+import { sshTarget, type SshTarget } from "../ssh/ssh.model.ts";
 import { resolveSshPin } from "../ssh/target.ts";
 
 /**

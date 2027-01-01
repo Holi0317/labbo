@@ -1,4 +1,4 @@
-import type { PostgresRoleResource } from "../../resource/postgres/role.ts";
+import type { PostgresRoleResource } from "../../resource/postgres/role.model.ts";
 
 export const role: PostgresRoleResource = {
   key: "postgres.role",

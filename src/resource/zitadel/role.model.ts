@@ -12,7 +12,7 @@ import {
   withZitadelApi,
   type Json,
 } from "./api.ts";
-import { ZitadelDestroyArgsSchema } from "./project.ts";
+import { ZitadelDestroyArgsSchema } from "./project.model.ts";
 import {
   creationDate,
   managedProjectId,

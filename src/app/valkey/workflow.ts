@@ -1,4 +1,4 @@
-import { valkeyUser } from "../../resource/valkey/user.ts";
+import { valkeyUser } from "../../resource/valkey/user.model.ts";
 import {
   defineApp,
   EmptyAppInputSchema,

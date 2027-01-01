@@ -2,7 +2,7 @@ import {
   systemdUnit,
   type SystemdUnitResource,
   type UnitProcess,
-} from "../resource/systemd/unit.ts";
+} from "../resource/systemd/unit.model.ts";
 import type { WorkflowScope } from "../runtime/workflow.ts";
 
 /** Converge one unit instance; process options live at workflow call sites. */

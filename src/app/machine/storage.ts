@@ -1,4 +1,4 @@
-import { aptPackages } from "../../resource/apt/packages.ts";
+import { aptPackages } from "../../resource/apt/packages.model.ts";
 import {
   defineApp,
   EmptyAppInputSchema,

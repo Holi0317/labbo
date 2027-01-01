@@ -1,4 +1,4 @@
-import type { ZitadelRoleResource } from "../../resource/zitadel/role.ts";
+import type { ZitadelRoleResource } from "../../resource/zitadel/role.model.ts";
 
 export const accessRole: ZitadelRoleResource = {
   key: "jellyfin.role.access",

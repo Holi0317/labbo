@@ -1,4 +1,4 @@
-import type { PodmanSecretResource } from "../../resource/podman/secret.ts";
+import type { PodmanSecretResource } from "../../resource/podman/secret.model.ts";
 
 /**
  * Mount both passwords as files for Grafana's __FILE entrypoint support

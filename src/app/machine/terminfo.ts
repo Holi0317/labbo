@@ -1,5 +1,5 @@
 import * as restate from "@restatedev/restate-sdk";
-import type { FileResource } from "../../resource/file/service.ts";
+import type { FileResource } from "../../resource/file/file.model.ts";
 import type { WorkflowScope } from "../../runtime/workflow.ts";
 import { managedFile } from "../file.ts";
 

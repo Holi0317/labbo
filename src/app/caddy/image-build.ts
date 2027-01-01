@@ -1,5 +1,5 @@
-import type { FileResource } from "../../resource/file/service.ts";
-import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
+import type { FileResource } from "../../resource/file/file.model.ts";
+import type { SystemdUnitResource } from "../../resource/systemd/unit.model.ts";
 
 // The build is a oneshot, so the workflow forces a restart instead of
 // declaring a continuously running desired state.

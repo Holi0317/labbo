@@ -6,8 +6,8 @@ import { sha256 } from "../../common/checksum.ts";
 import { modelRoutes } from "../../runtime/model.ts";
 import { resolveSecretTemplate } from "../../template/render.ts";
 import { deploymentSshConfig } from "../ssh/profiles.ts";
-import type { SshPipeArgsInput } from "../ssh/service.ts";
-import { valkeyUser, type ValkeyUserSpecInput } from "./user.ts";
+import type { SshPipeArgsInput } from "../ssh/ssh.model.ts";
+import { valkeyUser, type ValkeyUserSpecInput } from "./user.model.ts";
 
 const config = {
   name: "cache",

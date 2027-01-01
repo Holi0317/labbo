@@ -51,7 +51,7 @@ application configuration rather than pinning an ID across rebuilds.
 ## OIDC client secret publication
 
 Jellyfin sets `clientSecretDestination` to `jellyfin/oidc-client-secret`.
-Before creating an app, the [OIDC model](../../src/resource/zitadel/oidc-app.ts)
+Before creating an app, the [OIDC model](../../src/resource/zitadel/oidc-app.model.ts)
 checks that the destination is free. It publishes the one-time secret and
 provenance together, then checks the record. For an existing app it requires
 a nonempty password and matching `issuer` and `appId` in `labbo-secret-metadata`.

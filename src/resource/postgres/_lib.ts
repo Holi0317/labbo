@@ -10,7 +10,7 @@ import {
   sshTarget,
   type SshExecResult,
   type SshTarget,
-} from "../ssh/service.ts";
+} from "../ssh/ssh.model.ts";
 import { configuredSshProfile } from "../ssh/target.ts";
 
 /** Shared settings for running PostgreSQL commands in a remote container. */

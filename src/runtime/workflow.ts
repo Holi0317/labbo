@@ -1,6 +1,6 @@
 import * as restate from "@restatedev/restate-sdk";
 import * as z from "zod";
-import { sshTarget, type SshTarget } from "../resource/ssh/service.ts";
+import { sshTarget, type SshTarget } from "../resource/ssh/ssh.model.ts";
 import { modelErrorMessage } from "./model.ts";
 import {
   AuditReasonSchema,

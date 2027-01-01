@@ -1,8 +1,11 @@
-import { caddyIngress, INGRESS_KEY } from "../../resource/caddy/config.ts";
-import { caddySite } from "../../resource/caddy/site.ts";
-import { postgresDatabase } from "../../resource/postgres/database.ts";
-import { postgresRole } from "../../resource/postgres/role.ts";
-import { podmanSecret } from "../../resource/podman/secret.ts";
+import {
+  caddyIngress,
+  INGRESS_KEY,
+} from "../../resource/caddy/ingress.model.ts";
+import { caddySite } from "../../resource/caddy/site.model.ts";
+import { postgresDatabase } from "../../resource/postgres/database.model.ts";
+import { postgresRole } from "../../resource/postgres/role.model.ts";
+import { podmanSecret } from "../../resource/podman/secret.model.ts";
 import {
   defineApp,
   EmptyAppInputSchema,
