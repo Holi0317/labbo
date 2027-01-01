@@ -42,7 +42,6 @@ function fakeContext(...outputs: string[][]) {
 const routes = modelRoutes(aptPackages);
 
 const spec: AptPackagesSpec = {
-  ssh: "athena",
   packages: ["podman", "cifs-utils"],
 };
 

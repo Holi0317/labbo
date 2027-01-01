@@ -8,22 +8,18 @@ and [replacement decisions](./model-design-principles.md).
 
 ## Bind the target once
 
-`sshTarget(ctx, spec.ssh)` binds a Restate object client keyed by profile
-name. A resource can name a profile (`ssh: athena`) or use `defaultProfile`
-from [`config/ssh.yaml`](../../config/ssh.yaml). The profile supplies the host,
-port, user, pinned host key fingerprint and privilege. Profiles require
-`sudo: true`; commands cannot override it.
+`sshTarget(ctx)` binds the single target configured in
+[`config/ssh.yaml`](../../config/ssh.yaml). `LABBO_SSH_CONFIG` can point to
+another file. All workers sharing a Restate instance must use the same
+target. The config name is the stable `Ssh` object key, not a selector.
+The target supplies the host, port, user, pinned host key and privilege.
+Configuration requires `sudo: true` and uses the default privileged runner
+path; individual commands cannot override either.
 
-Use the default privileged runner path. The profile registry does not
-forward a custom `runnerPath`. Keep one profile per `user@host:port`:
-the connection pool reuses that endpoint without rechecking a second
-profile's host key pin, and runner verification is cached on the connection.
-
-`Ssh` journals profile resolution and the remote operation separately.
-Replay uses the recorded profile even if configuration changes. Unknown
-profiles are terminal errors. Call the target directly, **not** inside
-another `ctx.run`. The shared methods `exec`, `pipeExec` and `writeFile` can
-run concurrently on one profile; await dependent operations in order.
+`Ssh` journals connection settings and the remote operation separately.
+Replay uses the recorded settings. Call the target directly, **not** inside
+another `ctx.run`. `exec`, `pipeExec` and `writeFile` can run concurrently;
+await dependent operations in order.
 `refresh` and `apply` probe the connection.
 
 `connectTimeoutSec` (default 30 seconds) covers connection, key exchange
@@ -41,7 +37,7 @@ without shell quoting. Accept nonzero exits only when the domain operation
 knows what they mean:
 
 ```ts
-const target = sshTarget(ctx, spec.ssh);
+const target = sshTarget(ctx);
 const probe = await target.exec({
   run: { argv: ["systemctl", "is-active", "--quiet", unit] },
   okExitCodes: [3],
@@ -96,7 +92,7 @@ transformed secrets can evade literal redaction.
 The transport checks the installed Python runner's SHA-256 against the
 shipped asset, reinstalls on mismatch and caches verification per pooled
 connection. Keep the runner and its parent directories under root control:
-the profile launches `sudo -n python3 <runner path>`.
+the transport launches `sudo -n python3 <runner path>`.
 
 The [controller](../../src/resource/ssh/runner.ts) sends a length-prefixed
 JSON request followed by child stdin bytes. The
@@ -108,7 +104,7 @@ The v2 trailer still uses `offswamp:` as its wire marker.
 
 Test domain commands and state transitions without a network. `SshTransport`
 supports fake transports for model tests; local SSH server tests exercise
-the real runner. Smoke-test a new remote model through its configured profile
+the real runner. Smoke-test a new remote model through the configured target
 before relying on it.
 
 ## Deploying incompatible request changes
@@ -128,3 +124,10 @@ source. Start the new worker with its checked-in script assets and register
 it before resuming submissions with updated callers. If you cannot drain the
 affected invocations, postpone the cutover. Registering at a new URL alone
 does not prevent an old workflow from issuing a fresh call to `Ssh`.
+
+For the single-target cutover, flatten the old selected profile into the
+top-level config without changing its name or host key pin. Apply the same
+change to any `LABBO_SSH_CONFIG` override before restarting. Drop `ssh`
+from caller specs and use `spec: {}` in direct `Ssh` calls. Existing
+resource addresses and ownership claims stay in place; this is not a host
+migration.

@@ -5,9 +5,8 @@ import type { WorkflowScope } from "../runtime/workflow.ts";
 export async function checkContainerHealth(
   scope: WorkflowScope,
   container: string,
-  ssh?: string,
 ): Promise<void> {
-  const { exitCode } = await scope.ssh(ssh).exec({
+  const { exitCode } = await scope.ssh().exec({
     run: { argv: ["podman", "healthcheck", "run", container] },
     okExitCodes: "any",
     timeoutSec: 30,

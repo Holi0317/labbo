@@ -8,14 +8,12 @@ import { sshTarget, type SshTarget } from "../ssh/service.ts";
 import { configuredSshProfile } from "../ssh/target.ts";
 import { parseSystemctlShow } from "../systemd/properties.ts";
 import { renderInventory } from "./render.ts";
-import type { ConfigGlobalArgumentsSchema, Inventory } from "./schema.ts";
+import type { CaddyConfigSpecSchema, Inventory } from "./schema.ts";
 
-export type BaseSpec = Pick<
-  z.output<typeof ConfigGlobalArgumentsSchema>,
-  "configDirectory" | "caddyImage" | "serviceName" | "dynamicDns"
-> & { ssh?: string };
+type BaseSpec = z.output<typeof CaddyConfigSpecSchema>;
 
 export interface BoundBase extends BaseSpec {
+  /** Stable configured name retained for the committed ingress target guard. */
   ssh: string;
   fingerprint: string;
 }
@@ -27,7 +25,7 @@ export async function resolveBase(
   spec: BaseSpec,
 ): Promise<BoundBase> {
   return await ctx.run("resolve-ingress-target", () => {
-    const { ssh, profile } = configuredSshProfile(spec.ssh);
+    const { ssh, profile } = configuredSshProfile();
     return {
       ...spec,
       ssh,
@@ -60,18 +58,17 @@ export function sameMovedFile(live: Artifact | null, source: Artifact) {
 
 export async function inspectConfig(
   ctx: ObjectContext,
-  base: BoundBase,
   path: string,
 ): Promise<Artifact | null> {
-  const identity = await identifyFile(ctx, path, base);
+  const identity = await identifyFile(ctx, path);
   if (identity === null) {
     return null;
   }
-  const result = await sshTarget(ctx, base.ssh).exec({
+  const result = await sshTarget(ctx).exec({
     run: { argv: ["sha256sum", "--", path] },
   });
   const digest = digestFromShaOutput(result.stdout);
-  if (digest === null || (await identifyFile(ctx, path, base)) !== identity) {
+  if (digest === null || (await identifyFile(ctx, path)) !== identity) {
     throw new TerminalError(
       "Could not verify the Caddy configuration file identity",
     );
@@ -133,7 +130,7 @@ export async function withCandidate<T>(
   candidate: Candidate,
   activate: (file: Artifact) => Promise<T>,
 ): Promise<T> {
-  const { exec } = sshTarget(ctx, base.ssh);
+  const { exec } = sshTarget(ctx);
   const { candidate: path } = paths(base);
   await exec({
     run: {
@@ -153,7 +150,6 @@ export async function withCandidate<T>(
   });
   const staged = await ctx.objectClient(file, path).apply({
     spec: {
-      ssh: base.ssh,
       content: candidate.json,
       owner: "0",
       group: "0",
@@ -162,7 +158,6 @@ export async function withCandidate<T>(
   });
   const cleanup = async () => {
     const cleaned = await removeFile(ctx, path, {
-      ssh: base.ssh,
       identity: staged.identity,
     });
     if (cleaned.outcome === "blocked") {
@@ -226,16 +221,16 @@ export async function activateConfig(
   before: Artifact | null,
   running: boolean,
 ) {
-  const { exec } = sshTarget(ctx, base.ssh);
+  const { exec } = sshTarget(ctx);
   const { active, backup } = paths(base);
-  const live = await inspectConfig(ctx, base, active);
+  const live = await inspectConfig(ctx, active);
   if (live?.identity !== before?.identity || live?.digest !== before?.digest) {
     throw new TerminalError(
       "Active Caddy configuration changed while staging a candidate",
     );
   }
   if (before) {
-    await identifyFile(ctx, backup, base);
+    await identifyFile(ctx, backup);
     await exec({
       run: { argv: ["cp", "--remove-destination", "--", active, backup] },
     });
@@ -246,7 +241,7 @@ export async function activateConfig(
       run: { argv: ["systemctl", "reload", "--", base.serviceName] },
     });
   }
-  const verified = await inspectConfig(ctx, base, active);
+  const verified = await inspectConfig(ctx, active);
   if (!verified || !sameMovedFile(verified, candidate)) {
     throw new TerminalError(
       "Active Caddy configuration does not match the validated candidate",

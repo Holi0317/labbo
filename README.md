@@ -16,11 +16,9 @@ If the identity database was reset, see [rebuild Zitadel](docs/playbooks/zitadel
   orders bootstrap, storage and application workflows. You can rerun an app
   separately when its prerequisites are ready. Each managed workflow keeps
   its own inventory across runs; `Machine` does not own it.
-- **Build for this homelab.** Extend the runtime with models and workflows as
-  this deployment needs them. Keep host and application choices in
-  [the declarations](src/app/) rather than generalizing the runtime for
-  hypothetical deployments. Adding an SSH profile alone does not make
-  resource keys or workflow inventories independent per host.
+- **One SSH target per Restate instance.** All workers registered with that
+  instance use the same target from [config/ssh.yaml](config/ssh.yaml).
+  Resource addresses and workflow inventories are not host-scoped.
 
 ## Start the control plane
 
@@ -29,7 +27,7 @@ host and key pin in [config/ssh.yaml](config/ssh.yaml) before starting the
 worker. Set `OP_SERVICE_ACCOUNT_TOKEN` under `[env]` in untracked
 `mise.local.toml` for a 1Password service account scoped to the `homelab`
 vault. The worker uses `op`, not your personal session. Restart it after
-changing the token or SSH profiles.
+changing the token or SSH configuration.
 
 ```sh
 pitchfork start restate worker

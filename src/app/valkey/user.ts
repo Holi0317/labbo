@@ -7,7 +7,6 @@ import type { ValkeyUserResource } from "../../resource/valkey/user.ts";
 export const user: ValkeyUserResource = {
   key: "valkey.user",
   spec: {
-    ssh: "athena",
     userName: "default",
     secretRef: "valkey/admin-password",
     adminSecretRef: "valkey/admin-password",

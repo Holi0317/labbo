@@ -7,7 +7,6 @@ import type { PodmanSecretResource } from "../../resource/podman/secret.ts";
 export const adminPasswordSecret: PodmanSecretResource = {
   key: "grafana-admin-password",
   spec: {
-    ssh: "athena",
     preventDestroy: true,
     secretRef: "grafana/admin-password",
   },
@@ -16,7 +15,6 @@ export const adminPasswordSecret: PodmanSecretResource = {
 export const dbPasswordSecret: PodmanSecretResource = {
   key: "grafana-db-password",
   spec: {
-    ssh: "athena",
     preventDestroy: true,
     secretRef: "grafana/db-password",
   },

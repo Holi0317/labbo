@@ -6,7 +6,6 @@ import {
   type ModelContext,
 } from "../../runtime/model.ts";
 import * as zu from "../../zod-utils/index.ts";
-import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import {
   sshTarget,
   type SshExecResult,
@@ -16,8 +15,6 @@ import { configuredSshProfile } from "../ssh/target.ts";
 
 /** Shared settings for running PostgreSQL commands in a remote container. */
 export const PostgresTargetSpecSchema = z.strictObject({
-  /** Name of the SSH connection profile. */
-  ssh: SshProfileNameSchema.optional(),
   /** Per-command timeout passed to the SSH model. */
   timeoutSeconds: z.number().int().positive().default(300),
   /** Name of the running PostgreSQL container. */
@@ -27,20 +24,20 @@ export const PostgresTargetSpecSchema = z.strictObject({
 export type PostgresTargetSpecInput = z.input<typeof PostgresTargetSpecSchema>;
 
 export interface ResolvedPostgresTarget {
-  ssh: string;
+  /** Stable config name retained in role destroy records, not used to route calls. */
+  sshName: string;
   fingerprint: string;
   podmanUser: string;
 }
 
 export async function resolvePostgresTarget(
   ctx: ModelContext,
-  ssh?: string,
 ): Promise<ResolvedPostgresTarget> {
   return await ctx.run("resolve-postgres-target", () => {
     try {
-      const { ssh: name, profile } = configuredSshProfile(ssh);
+      const { ssh, profile } = configuredSshProfile();
       return {
-        ssh: name,
+        sshName: ssh,
         fingerprint: profile.hostKeyFingerprint,
         podmanUser: profile.sudo ? "root" : profile.user,
       };
@@ -205,7 +202,7 @@ export async function execPsql(
   sql: string,
   options: { tuplesOnly?: boolean } = {},
 ): Promise<SshExecResult> {
-  const target: SshTarget = sshTarget(ctx, spec.ssh);
+  const target: SshTarget = sshTarget(ctx);
   const flags = options.tuplesOnly ? ["-qAt"] : [];
   const psql = [
     ...psqlCommand(spec.containerName ?? "postgres", database),

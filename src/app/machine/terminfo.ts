@@ -6,7 +6,6 @@ import { managedFile } from "../file.ts";
 const ghosttyTerminfo = {
   key: "/usr/local/share/xterm-ghostty.terminfo",
   spec: {
-    ssh: "athena",
     mode: "0644",
     owner: "0",
     group: "0",
@@ -18,7 +17,7 @@ export async function installGhosttyTerminfo(
   scope: WorkflowScope,
 ): Promise<void> {
   await managedFile(scope, ghosttyTerminfo);
-  const result = await scope.ssh(ghosttyTerminfo.spec.ssh).exec({
+  const result = await scope.ssh().exec({
     run: {
       argv: ["tic", "-x", "-o", "/usr/share/terminfo", ghosttyTerminfo.key],
     },

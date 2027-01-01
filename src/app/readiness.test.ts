@@ -15,6 +15,15 @@ it.each([
 ])("$app.name gates repeated runs", async ({ app, container, resources }) => {
   const events: string[] = [];
   let exitCode = 0;
+  const target = {
+    exec: async ({ run, okExitCodes }: SshStepInput) => {
+      expect(run.argv).toEqual(["podman", "healthcheck", "run", container]);
+      events.push("healthcheck");
+      const result = { exitCode, stdout: "", stderr: "" };
+      assertOk("podman", result, okExitCodes);
+      return result;
+    },
+  };
   const scope = {
     apply: async (
       model: { name: string },
@@ -29,15 +38,10 @@ it.each([
       }
       return { changed: false };
     },
-    ssh: () => ({
-      exec: async ({ run, okExitCodes }: SshStepInput) => {
-        expect(run.argv).toEqual(["podman", "healthcheck", "run", container]);
-        events.push("healthcheck");
-        const result = { exitCode, stdout: "", stderr: "" };
-        assertOk("podman", result, okExitCodes);
-        return result;
-      },
-    }),
+    ssh: (...args: []) => {
+      expect(args).toEqual([]);
+      return target;
+    },
   } as unknown as WorkflowScope;
 
   await app.run(scope, {});

@@ -1,9 +1,7 @@
-import { TerminalError } from "@restatedev/restate-sdk";
 import * as z from "zod";
 import { defineModel, modelErrorMessage } from "../../runtime/model.ts";
-import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget, type SshTarget } from "../ssh/service.ts";
-import { configuredSshProfile } from "../ssh/target.ts";
+import { resolveSshPin } from "../ssh/target.ts";
 
 /**
  * Ensure a set of deb packages is installed on one host. The object key
@@ -25,8 +23,6 @@ const PackageNameSchema = z
 
 /** Desired packages on an SSH target. */
 export const AptPackagesSpecSchema = z.strictObject({
-  /** Name of the SSH connection profile. */
-  ssh: SshProfileNameSchema.optional(),
   /** Deb packages that must be installed. */
   packages: z.array(PackageNameSchema).min(1).max(100),
 });
@@ -95,31 +91,21 @@ export const aptPackages = defineModel({
   name: "AptPackages",
   keySchema: z.string(),
   spec: AptPackagesSpecSchema,
-  resolveSpec: async (ctx, spec) => {
-    const { ssh, hostKeyFingerprint } = await ctx.run(
-      "resolve-apt-target",
-      () => {
-        try {
-          const { ssh, profile } = configuredSshProfile(spec.ssh);
-          return { ssh, hostKeyFingerprint: profile.hostKeyFingerprint };
-        } catch (error) {
-          throw new TerminalError(modelErrorMessage(error));
-        }
-      },
-    );
-    return { ...spec, ssh, hostKeyFingerprint };
-  },
+  resolveSpec: async (ctx, spec) => ({
+    ...spec,
+    ...(await resolveSshPin(ctx, "resolve-apt-target")),
+  }),
   ownership: {
-    target: (spec) => `ssh:${spec.hostKeyFingerprint}`,
+    target: (spec) => `ssh:${spec.fingerprint}`,
     destroySpec: z.never(),
     bind: () => ({ kind: "external" }),
   },
-  snapshotSpec: ({ ssh, packages }) => ({ ssh, packages }),
+  snapshotSpec: ({ packages }) => ({ packages }),
   snapshotError: (error) => modelErrorMessage(error),
 
   refresh: {
     handler: async ({ ctx, spec }): Promise<AptPackagesRefreshResult> => {
-      const target = sshTarget(ctx, spec.ssh);
+      const target = sshTarget(ctx);
       const missing = await missingPackages(target, spec.packages);
       return { converged: missing.length === 0, observed: { missing } };
     },
@@ -127,7 +113,7 @@ export const aptPackages = defineModel({
 
   apply: {
     handler: async ({ ctx, spec }): Promise<AptPackagesApplyResult> => {
-      const target = sshTarget(ctx, spec.ssh);
+      const target = sshTarget(ctx);
       const missing = await missingPackages(target, spec.packages);
       if (missing.length === 0) {
         return { changed: false, installed: [] };

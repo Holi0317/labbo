@@ -3,7 +3,6 @@ import type { FileResource } from "../../resource/file/service.ts";
 export const dashboardProvider: FileResource = {
   key: "/etc/grafana/provisioning/dashboards/provider.yml",
   spec: {
-    ssh: "athena",
     owner: "0",
     group: "0",
     mode: "0644",

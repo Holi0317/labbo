@@ -3,7 +3,6 @@ import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 export const configDir: SystemdUnitResource = {
   key: "victorialogs-vector-config-dir.service",
   spec: {
-    ssh: "athena",
     enabled: true,
     state: "running",
     preventDestroy: true,

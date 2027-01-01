@@ -1,28 +1,20 @@
-import { it, vi } from "vitest";
+import { it } from "vitest";
 import type * as restate from "@restatedev/restate-sdk";
 import { sha256 } from "../../common/checksum.ts";
 import { file } from "../file/service.ts";
 import { modelRoutes } from "../../runtime/model.ts";
+import { ownershipKey } from "../../runtime/state-keys.ts";
 import {
   aptRepository,
   listFilePath,
   type AptRepositorySpec,
 } from "./repository.ts";
 
-vi.mock("../ssh/profiles.ts", async (importOriginal) => ({
-  ...(await importOriginal()),
-  sshProfileRegistry: {
-    defaultName: () => "athena",
-    resolve: (name: string) => ({ hostKeyFingerprint: `fingerprint:${name}` }),
-  },
-}));
-
 const DESIRED = `# Tailscale packages for debian trixie
 deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main
 `;
 
 const spec: AptRepositorySpec = {
-  ssh: "athena",
   name: "tailscale",
   uris: ["https://pkgs.tailscale.com/stable/debian"],
   suites: ["{{codename}}"],
@@ -65,11 +57,15 @@ function fakeContext(
     keyringPresent: options.keyringPresent ?? false,
     replaceDuringKeyInstall: false,
     failRemoval: false,
+    fingerprint: TARGET,
   };
   const ctx = {
     key: spec.name,
     date: { now: async () => Date.UTC(2026, 11, 21) },
-    run: (_name: string, fn: () => unknown) => fn(),
+    run: (name: string, fn: () => unknown) =>
+      name === "resolve-apt-repository-target"
+        ? { fingerprint: host.fingerprint }
+        : fn(),
     get: async (key: string) => state.get(key) ?? null,
     set: (key: string, value: unknown) => state.set(key, value),
     clear: (key: string) => state.delete(key),
@@ -396,10 +392,43 @@ it("keeps the same retirement request valid when removal cannot be verified", as
   });
 });
 
-it("rejects aliases, a different declared target, and unsafe paths before mutation", async ({
+it("retires a legacy binding only against its recorded SSH host", async ({
   expect,
 }) => {
-  const { ctx, execs, fileApplies } = fakeContext({
+  const { ctx, host, execs } = fakeContext();
+  const { claim } = await managed(ctx);
+  const request = retirement(claim.version);
+  ctx.set(ownershipKey, {
+    target: request.target,
+    version: request.version,
+    claim: {
+      owner: OWNER,
+      phase: "reconciled",
+      protected: false,
+      binding: {
+        kind: "owned",
+        destroySpec: { ssh: "athena", identity: IDENTITY },
+      },
+    },
+  });
+  execs.length = 0;
+  host.fingerprint = "fingerprint:other-host";
+  await expect(routes.object.destroyManaged(ctx, request)).resolves.toEqual({
+    outcome: "blocked",
+    reason: "recorded SSH target changed",
+  });
+  expect(execs).toEqual([]);
+  expect(host.listIdentity).toBe(IDENTITY);
+  host.fingerprint = TARGET;
+  await expect(
+    routes.object.destroyManaged(ctx, request),
+  ).resolves.toMatchObject({ outcome: "removed" });
+});
+
+it("rejects aliases, a changed configured target, and unsafe paths before mutation", async ({
+  expect,
+}) => {
+  const { ctx, execs, fileApplies, host } = fakeContext({
     unsafePath: spec.signedBy,
   });
   await expect(
@@ -416,9 +445,10 @@ it("rejects aliases, a different declared target, and unsafe paths before mutati
     /not a regular file/,
   );
   execs.length = 0;
-  await expect(
-    routes.object.apply(ctx, { spec: { ...spec, ssh: "other" } }),
-  ).rejects.toThrow(/recorded target/);
+  host.fingerprint = "fingerprint:other-host";
+  await expect(routes.object.apply(ctx, { spec })).rejects.toThrow(
+    /recorded target/,
+  );
   expect(execs).toEqual([]);
   expect(fileApplies).toEqual([]);
 });

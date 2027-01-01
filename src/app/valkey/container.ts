@@ -7,7 +7,6 @@ import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 export const container: SystemdUnitResource = {
   key: "valkey.container",
   spec: {
-    ssh: "athena",
     state: "running",
     preventDestroy: true,
     secretReferences: {

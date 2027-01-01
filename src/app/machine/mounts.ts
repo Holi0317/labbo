@@ -3,7 +3,6 @@ import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 export const persistentMount: SystemdUnitResource = {
   key: "srv-persistent.mount",
   spec: {
-    ssh: "athena",
     enabled: true,
     state: "running",
     preventDestroy: true,
@@ -30,7 +29,6 @@ WantedBy=local-fs.target
 export const mediaMount: SystemdUnitResource = {
   key: "srv-media.mount",
   spec: {
-    ssh: "athena",
     enabled: true,
     state: "running",
     preventDestroy: true,

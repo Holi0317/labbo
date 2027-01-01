@@ -2,7 +2,7 @@ import { it } from "vitest";
 import type * as restate from "@restatedev/restate-sdk";
 import { TerminalError } from "@restatedev/restate-sdk";
 import { modelRoutes } from "../../runtime/model.ts";
-import { createSshProfileRegistry, type SshProfile } from "./profiles.ts";
+import type { SshProfile } from "./profiles.ts";
 import { createSshModel, SshPipeArgsSchema } from "./service.ts";
 import type { SshTransport } from "./transport.ts";
 
@@ -52,13 +52,7 @@ function fakeTransport(
   return { transport, calls };
 }
 
-/** A registry that knows the test profile. */
-function testRegistry() {
-  return createSshProfileRegistry({
-    defaultProfile: "athena",
-    profiles: [{ name: "athena", ...PROFILE }],
-  });
-}
+const testConfig = () => ({ name: "athena", ...PROFILE });
 
 /** Minimal object context: the model needs the key and `run`. */
 function fakeContext(
@@ -95,13 +89,15 @@ function handlerKind(handler: unknown): number {
   return kind;
 }
 
-it("exec runs the command against the resolved profile", async ({ expect }) => {
+it("exec runs the command against the deployment target", async ({
+  expect,
+}) => {
   const { transport, calls } = fakeTransport({ stdout: "sg-athena\n" });
-  const { ssh } = createSshModel(transport, testRegistry());
+  const { ssh } = createSshModel(transport, testConfig);
   const routes = modelRoutes(ssh);
 
   const result = await routes.object.exec(fakeContext("athena"), {
-    spec: { profile: "athena" },
+    spec: {},
     run: { argv: ["hostname"] },
   });
 
@@ -130,7 +126,7 @@ it.for([
   "forwards staged script settings (%j)",
   async ({ shell, argv, umask }, { expect }) => {
     const { transport, calls } = fakeTransport();
-    const { ssh } = createSshModel(transport, testRegistry());
+    const { ssh } = createSshModel(transport, testConfig);
     const step = {
       run: {
         script: 'import os; print(os.environ["INPUT"])',
@@ -143,7 +139,7 @@ it.for([
     };
 
     await modelRoutes(ssh).object.exec(fakeContext("athena"), {
-      spec: { profile: "athena" },
+      spec: {},
       ...step,
     });
 
@@ -175,14 +171,14 @@ it.for([
   { run: { argv: ["true"] }, timeoutSec: 1.5 },
   { argv: ["true"] },
 ])(
-  "rejects invalid step %j before resolving a profile",
+  "rejects invalid step %j before resolving the target",
   async (step, { expect }) => {
     const { transport, calls } = fakeTransport();
-    const { ssh } = createSshModel(transport, testRegistry());
+    const { ssh } = createSshModel(transport, testConfig);
     const journal: unknown[] = [];
     const ctx = fakeContext("athena", journal);
     const routes = modelRoutes(ssh);
-    const request = { spec: { profile: "athena" }, ...step };
+    const request = { spec: {}, ...step };
 
     await expect(routes.object.exec(ctx, request as never)).rejects.toThrow(
       /invalid model input/,
@@ -198,15 +194,15 @@ it.for([
   },
 );
 
-it("exec refuses a sudo argument: the profile decides the privilege", async ({
+it("exec refuses a sudo argument: configuration decides the privilege", async ({
   expect,
 }) => {
   const { transport, calls } = fakeTransport();
-  const { ssh } = createSshModel(transport, testRegistry());
+  const { ssh } = createSshModel(transport, testConfig);
 
   await expect(() =>
     modelRoutes(ssh).object.exec(fakeContext("athena"), {
-      spec: { profile: "athena" },
+      spec: {},
       run: { argv: ["hostname"] },
       sudo: true,
     } as never),
@@ -216,11 +212,11 @@ it("exec refuses a sudo argument: the profile decides the privilege", async ({
 
 it("exec fails when the command exits non-zero", async ({ expect }) => {
   const { transport } = fakeTransport({ exitCode: 1, stderr: "boom" });
-  const { ssh } = createSshModel(transport, testRegistry());
+  const { ssh } = createSshModel(transport, testConfig);
 
   await expect(() =>
     modelRoutes(ssh).object.exec(fakeContext("athena"), {
-      spec: { profile: "athena" },
+      spec: {},
       run: { argv: ["false"] },
     }),
   ).rejects.toThrow(/command failed \(exit 1\)/);
@@ -230,10 +226,10 @@ it.for(["any", [0, 255]] as Array<"any" | number[]>)(
   "exec accepts exit 255 under policy %j",
   async (okExitCodes, { expect }) => {
     const { transport } = fakeTransport({ exitCode: 255, stdout: "not-found" });
-    const { ssh } = createSshModel(transport, testRegistry());
+    const { ssh } = createSshModel(transport, testConfig);
 
     const result = await modelRoutes(ssh).object.exec(fakeContext("athena"), {
-      spec: { profile: "athena" },
+      spec: {},
       run: { argv: ["systemctl", "is-active", "caddy"] },
       okExitCodes,
     });
@@ -247,10 +243,10 @@ it("writeFile hands the content and the mode to the transport", async ({
   expect,
 }) => {
   const { transport, calls } = fakeTransport();
-  const { ssh } = createSshModel(transport, testRegistry());
+  const { ssh } = createSshModel(transport, testConfig);
 
   await modelRoutes(ssh).object.writeFile(fakeContext("athena"), {
-    spec: { profile: "athena" },
+    spec: {},
     path: "/etc/example.conf",
     content: "hello\n",
     mode: "2755",
@@ -272,9 +268,9 @@ it("defaults file writes without requiring owner or group", async ({
   expect,
 }) => {
   const { transport, calls } = fakeTransport();
-  const { ssh } = createSshModel(transport, testRegistry());
+  const { ssh } = createSshModel(transport, testConfig);
   await modelRoutes(ssh).object.writeFile(fakeContext("athena"), {
-    spec: { profile: "athena" },
+    spec: {},
     path: "/etc/example.conf",
     content: "",
   });
@@ -290,9 +286,9 @@ it.for([undefined, 15])(
   "pipes empty stdin with timeout override %s",
   async (timeoutSec, { expect }) => {
     const { transport, calls } = fakeTransport();
-    const { ssh } = createSshModel(transport, testRegistry());
+    const { ssh } = createSshModel(transport, testConfig);
     await modelRoutes(ssh).object.pipeExec(fakeContext("athena"), {
-      spec: { profile: "athena" },
+      spec: {},
       run: { argv: ["cat"] },
       stdin: { text: "" },
       timeoutSec,
@@ -307,11 +303,11 @@ it.for([undefined, 15])(
 it("preserves secret stdin newlines by default", async ({ expect }) => {
   const { transport, calls } = fakeTransport();
   const value = "secret\r\n";
-  const { ssh } = createSshModel(transport, testRegistry(), {
+  const { ssh } = createSshModel(transport, testConfig, {
     resolve: async () => value,
   });
   await modelRoutes(ssh).object.pipeExec(fakeContext("athena"), {
-    spec: { profile: "athena" },
+    spec: {},
     run: { argv: ["cat"] },
     stdin: { secretRef: "podman/example" },
   });
@@ -325,10 +321,10 @@ it("pipes literal text without altering newlines or command output", async ({
     stdout: "result\n",
     stderr: "notice\n",
   });
-  const { ssh } = createSshModel(transport, testRegistry());
+  const { ssh } = createSshModel(transport, testConfig);
   const text = "literal\r\n\n";
   const result = await modelRoutes(ssh).object.pipeExec(fakeContext("athena"), {
-    spec: { profile: "athena" },
+    spec: {},
     stdin: { text },
     run: { argv: ["cat"] },
   });
@@ -352,14 +348,14 @@ it("pipes a logical secret without journaling echoed bytes", async ({
     stdout: "id\nfake-secret-value",
     stderr: "fake-secret-value",
   });
-  const { ssh } = createSshModel(transport, testRegistry(), {
+  const { ssh } = createSshModel(transport, testConfig, {
     resolve: async () => "fake-secret-\r\nvalue\n",
   });
   const journal: unknown[] = [];
   const result = await modelRoutes(ssh).object.pipeExec(
     fakeContext("athena", journal),
     {
-      spec: { profile: "athena" },
+      spec: {},
       stdin: { secretRef: "podman/example", stripNewlines: true },
       run: { script: "import sys; sys.stdin.buffer.read()", shell: "python" },
     },
@@ -387,14 +383,14 @@ it.for([7, null])(
       stderr: `diagnostic: ${password}`,
       exitCode,
     });
-    const { ssh } = createSshModel(transport, testRegistry(), {
+    const { ssh } = createSshModel(transport, testConfig, {
       resolve: async (ref) =>
         ref === "valkey/admin-password" ? admin : password,
     });
     const journal: unknown[] = [];
     await expect(
       modelRoutes(ssh).object.pipeExec(fakeContext("athena", journal), {
-        spec: { profile: "athena" },
+        spec: {},
         stdin: {
           text: "{{secret:admin}}\0{{secret:password}}",
           secretReferences: {
@@ -414,7 +410,7 @@ it("hides secret store exceptions before journaling or opening SSH", async ({
   expect,
 }) => {
   const { transport, calls } = fakeTransport();
-  const { ssh } = createSshModel(transport, testRegistry(), {
+  const { ssh } = createSshModel(transport, testConfig, {
     resolve: async () => {
       throw new Error("provider failed with fake-secret-value");
     },
@@ -422,7 +418,7 @@ it("hides secret store exceptions before journaling or opening SSH", async ({
   const journal: unknown[] = [];
   await expect(
     modelRoutes(ssh).object.pipeExec(fakeContext("athena", journal), {
-      spec: { profile: "athena" },
+      spec: {},
       stdin: { secretRef: "podman/example" },
       run: { argv: ["cat"] },
     }),
@@ -438,13 +434,13 @@ it("hides secret-bearing transport exceptions from the journal", async ({
   transport.exec = async () => {
     throw new Error("broken pipe with fake-secret-value");
   };
-  const { ssh } = createSshModel(transport, testRegistry(), {
+  const { ssh } = createSshModel(transport, testConfig, {
     resolve: async () => "fake-secret-value",
   });
   const journal: unknown[] = [];
   await expect(
     modelRoutes(ssh).object.pipeExec(fakeContext("athena", journal), {
-      spec: { profile: "athena" },
+      spec: {},
       stdin: {
         text: "{{secret:password}}",
         secretReferences: { password: "valkey/admin-password" },
@@ -464,13 +460,13 @@ it("renders a file inside SSH without journaling its failed write", async ({
     writes.push(content);
     throw new Error(`Failed to write ${content}`);
   };
-  const { ssh } = createSshModel(transport, testRegistry(), {
+  const { ssh } = createSshModel(transport, testConfig, {
     resolve: async () => "fake-secret-value",
   });
   const journal: unknown[] = [];
   await expect(
     modelRoutes(ssh).object.writeFile(fakeContext("athena", journal), {
-      spec: { profile: "athena" },
+      spec: {},
       path: "/etc/example.conf",
       content: "password={{secret:password}}\n",
       secretReferences: { password: "storage/password" },
@@ -480,21 +476,39 @@ it("renders a file inside SSH without journaling its failed write", async ({
   expect(JSON.stringify(journal)).not.toContain("fake-secret-value");
 });
 
-it("an unknown profile fails permanently", async ({ expect }) => {
-  const { transport } = fakeTransport();
-  const { ssh } = createSshModel(transport, testRegistry());
+it("a different SSH object key cannot execute on the configured host", async ({
+  expect,
+}) => {
+  const { transport, calls } = fakeTransport();
+  const { ssh } = createSshModel(transport, testConfig);
 
-  await expect(() =>
-    modelRoutes(ssh).object.exec(fakeContext("athena"), {
-      spec: { profile: "uranus" },
+  await expect(
+    modelRoutes(ssh).object.exec(fakeContext("uranus"), {
+      spec: {},
       run: { argv: ["hostname"] },
     }),
   ).rejects.toThrow(TerminalError);
+  expect(calls).toEqual([]);
+});
+
+it("rejects a legacy profile selector before opening SSH", async ({
+  expect,
+}) => {
+  const { transport, calls } = fakeTransport();
+  const { ssh } = createSshModel(transport, testConfig);
+
+  await expect(
+    modelRoutes(ssh).object.exec(fakeContext("athena"), {
+      spec: { profile: "athena" },
+      run: { argv: ["hostname"] },
+    } as never),
+  ).rejects.toThrow("invalid model input");
+  expect(calls).toEqual([]);
 });
 
 it("the remote methods are registered as shared handlers", ({ expect }) => {
   const { transport } = fakeTransport();
-  const { ssh } = createSshModel(transport, testRegistry());
+  const { ssh } = createSshModel(transport, testConfig);
   const routes = modelRoutes(ssh);
 
   expect(handlerKind(routes.object.exec)).toBe(2);

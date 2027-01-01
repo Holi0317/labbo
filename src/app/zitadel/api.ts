@@ -8,7 +8,6 @@ import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 export const api: SystemdUnitResource = {
   key: "zitadel-api.container",
   spec: {
-    ssh: "athena",
     state: "running",
     preventDestroy: true,
     secretReferences: {

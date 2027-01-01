@@ -4,7 +4,6 @@ export function config(clientId: string): FileResource {
   return {
     key: "/etc/grafana/grafana.ini",
     spec: {
-      ssh: "athena",
       owner: "65534",
       group: "65534",
       mode: "0600",

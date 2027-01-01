@@ -7,7 +7,6 @@ import type { PodmanSecretResource } from "../../resource/podman/secret.ts";
 export const cloudflareSecret: PodmanSecretResource = {
   key: "cloudflare-api-token",
   spec: {
-    ssh: "athena",
     preventDestroy: true,
     secretRef: "cloudflare/api-token",
   },

@@ -3,7 +3,6 @@ import type { FileResource } from "../../resource/file/service.ts";
 export const datasources: FileResource = {
   key: "/etc/grafana/provisioning/datasources/datasources.yaml",
   spec: {
-    ssh: "athena",
     owner: "0",
     group: "0",
     mode: "0644",

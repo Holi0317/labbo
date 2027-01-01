@@ -6,7 +6,6 @@ import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 export const dataDir: SystemdUnitResource = {
   key: "postgres-data-dir.service",
   spec: {
-    ssh: "athena",
     enabled: true,
     state: "running",
     preventDestroy: true,

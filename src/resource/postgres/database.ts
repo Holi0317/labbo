@@ -171,11 +171,12 @@ export const postgresDatabase = defineModel({
   spec: PostgresDatabaseSpecSchema,
   resolveSpec: async (ctx, spec): Promise<PreparedPostgresDatabaseSpec> => ({
     ...spec,
-    ...(await resolvePostgresTarget(ctx, spec.ssh)),
+    ...(await resolvePostgresTarget(ctx)),
   }),
   snapshotSpec: ({
     fingerprint: _fingerprint,
     podmanUser: _podmanUser,
+    sshName: _sshName,
     ...spec
   }) => spec,
 
@@ -256,7 +257,7 @@ export const postgresDatabase = defineModel({
           "The bootstrap postgres database cannot be destroyed",
         );
       }
-      const target = await resolvePostgresTarget(ctx, spec.ssh);
+      const target = await resolvePostgresTarget(ctx);
       await execPsql(
         ctx,
         { ...spec, ...target },

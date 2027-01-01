@@ -1,21 +1,24 @@
 import type { ObjectContext } from "@restatedev/restate-sdk";
 import { describe, it, vi } from "vitest";
 import { modelRoutes } from "../../runtime/model.ts";
+import { deploymentSshConfig } from "../ssh/profiles.ts";
 import { postgresDatabase } from "./database.ts";
 import { postgresRole } from "./role.ts";
 
 const fingerprint = `SHA256:${"a".repeat(43)}`;
 const password = "test-role-password";
+const primaryConfig = {
+  name: "primary",
+  host: "postgres.example",
+  port: 22,
+  hostKeyFingerprint: fingerprint,
+  user: "postgres-host",
+  sudo: true,
+  connectTimeoutSec: 30,
+};
 vi.mock("../ssh/profiles.ts", async (importOriginal) => ({
   ...(await importOriginal()),
-  sshProfileRegistry: {
-    defaultName: () => "primary",
-    resolve: (name: string) => ({
-      hostKeyFingerprint: fingerprint,
-      user: name === "another-user" ? "other" : "postgres-host",
-      sudo: false,
-    }),
-  },
+  deploymentSshConfig: vi.fn(() => primaryConfig),
 }));
 vi.mock("../../secrets/restate.ts", () => ({
   withSecret: async (
@@ -133,7 +136,10 @@ describe("PostgresDatabase ownership", () => {
     expect(result).toMatchObject({
       result: { changed: true },
       converged: true,
-      claim: { binding: "unknown" },
+      claim: {
+        binding: "unknown",
+        target: JSON.stringify([fingerprint, "root", "postgres", "appdb"]),
+      },
     });
     expect(calls[2].stdin.text).toContain('CREATE DATABASE "appdb"');
     const snapshot = await db.status(ctx);
@@ -152,7 +158,7 @@ describe("PostgresDatabase ownership", () => {
       db.applyManaged(ctx, {
         owner,
         expectedVersion: result.claim.version,
-        input: { spec: { ...dbSpec, ssh: "another-user" } },
+        input: { spec: { ...dbSpec, containerName: "another-postgres" } },
       }),
     ).rejects.toThrow("does not match its recorded target");
     await expect(
@@ -279,6 +285,41 @@ describe("PostgresRole ownership", () => {
     expect(calls).toHaveLength(4);
     expect(await role.ownershipStatus(ctx)).toEqual(claim);
     expect(await role.status(ctx)).toEqual(snapshot);
+  });
+
+  it("reuses the binding when only the configured SSH name changes", async ({
+    expect,
+  }) => {
+    const { ctx, state } = fakeContext(
+      catalog(null),
+      catalog(roleRow),
+      catalog(roleRow),
+      catalog(roleRow),
+      catalog(roleRow),
+      catalog(roleRow),
+      catalog(roleRow),
+      catalog(roleRow),
+    );
+    const { claim } = await role.applyManaged(ctx, {
+      owner,
+      expectedVersion: null,
+      input: { spec: roleSpec },
+    });
+    await vi.mocked(deploymentSshConfig).withImplementation(
+      () => ({ ...primaryConfig, name: "renamed" }),
+      async () => {
+        const reapplied = await role.applyManaged(ctx, {
+          owner,
+          expectedVersion: claim.version,
+          input: { spec: roleSpec },
+        });
+        expect(reapplied.claim.target).toBe(claim.target);
+        expect(reapplied.result.changed).toBe(false);
+        expect(state.get("resource/ownership")).toMatchObject({
+          claim: { binding: { destroySpec: { ssh: "primary" } } },
+        });
+      },
+    );
   });
 
   it.for([

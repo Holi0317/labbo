@@ -3,7 +3,6 @@ import type { FileResource } from "../../resource/file/service.ts";
 export const storageboxCredentials: FileResource = {
   key: "/etc/cifs/storagebox.creds",
   spec: {
-    ssh: "athena",
     owner: "0",
     group: "0",
     mode: "0600",

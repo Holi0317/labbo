@@ -139,10 +139,9 @@ export const valkeyUser = defineModel({
   spec: ValkeyUserSpecSchema,
   resolveSpec: async (ctx, spec): Promise<ResolvedValkeyUserSpec> => ({
     ...spec,
-    ...(await resolveValkeyTarget(ctx, spec.ssh)),
+    ...(await resolveValkeyTarget(ctx)),
   }),
   snapshotSpec: (spec) => ({
-    ssh: spec.ssh,
     containerName: spec.containerName,
     userName: spec.userName,
     enabled: spec.enabled,

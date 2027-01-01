@@ -23,7 +23,7 @@ export const appValkey = defineApp({
     await unit(scope, dataDir);
     await unit(scope, network);
     const appliedContainer = await unit(scope, container);
-    await checkContainerHealth(scope, "valkey", container.spec.ssh);
+    await checkContainerHealth(scope, "valkey");
     const appliedUser = await scope.apply(valkeyUser, user.key, {
       spec: user.spec,
     });

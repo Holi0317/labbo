@@ -1,198 +1,56 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  createSshProfileRegistry,
-  loadSshConfig,
-  loadSshProfileRegistry,
-  SshConfigSchema,
-} from "./profiles.ts";
+import { expect, it } from "vitest";
+import { loadSshConfig } from "./profiles.ts";
 
-const validConfig = `
-defaultProfile: athena
-profiles:
-  - name: athena
-    host: athena.example
-    port: 22
-    user: root
-    hostKeyFingerprint: SHA256:${"A".repeat(43)}
-    sudo: true
+const config = `
+name: athena
+host: athena.example
+user: root
+hostKeyFingerprint: SHA256:${"A".repeat(43)}
+sudo: true
 `;
 
-it("the shipped configuration names a default profile", ({ expect }) => {
-  const config = loadSshConfig();
-  const registry = loadSshProfileRegistry();
+function withConfig(content: string, check: (path: string) => void) {
+  const directory = mkdtempSync(join(tmpdir(), "labbo-ssh-config-"));
+  try {
+    const path = join(directory, "ssh.yaml");
+    writeFileSync(path, content);
+    check(path);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
 
-  expect(config.defaultProfile).toBe("athena");
-  expect(registry.defaultName()).toBe("athena");
-  expect(registry.names()).toContain("athena");
+it("defaults the port and timeout on a single configured target", ({
+  expect,
+}) => {
+  withConfig(config, (path) => {
+    expect(loadSshConfig(path)).toEqual({
+      name: "athena",
+      host: "athena.example",
+      port: 22,
+      user: "root",
+      hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
+      connectTimeoutSec: 30,
+      sudo: true,
+    });
+  });
 });
 
-it("a profile resolves to its connection details", ({ expect }) => {
-  const registry = createSshProfileRegistry({
-    defaultProfile: "athena",
-    profiles: [
-      {
-        name: "athena",
-        host: "athena.example",
-        port: 2222,
-        user: "root",
-        hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
-        sudo: true,
-      },
-    ],
+it("honors a custom connection timeout", ({ expect }) => {
+  withConfig(`${config}connectTimeoutSec: 5\n`, (path) => {
+    expect(loadSshConfig(path).connectTimeoutSec).toBe(5);
   });
-
-  expect(registry.resolve()).toEqual({
-    host: "athena.example",
-    port: 2222,
-    user: "root",
-    hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
-    connectTimeoutSec: 30,
-    sudo: true,
-  });
-  expect(registry.resolve("athena")).toEqual(registry.resolve());
 });
 
 it.each([
-  ["omitted", {}, /sudo/],
-  ["false", { sudo: false }, /require sudo: true; see lab-f6m\.21/],
-] as const)("rejects a profile with sudo %s", (_, privilege, error) => {
-  expect(() =>
-    SshConfigSchema.parse({
-      defaultProfile: "athena",
-      profiles: [
-        {
-          name: "athena",
-          host: "athena.example",
-          user: "root",
-          hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
-          ...privilege,
-        },
-      ],
-    }),
-  ).toThrow(error);
-});
-
-it("the athena profile is privileged", ({ expect }) => {
-  const registry = loadSshProfileRegistry();
-
-  expect(registry.resolve("athena").sudo).toBe(true);
-});
-
-it("a profile may shorten the connection window", ({ expect }) => {
-  const registry = createSshProfileRegistry({
-    defaultProfile: "athena",
-    profiles: [
-      {
-        name: "athena",
-        host: "athena.example",
-        port: 22,
-        user: "root",
-        hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
-        sudo: true,
-        connectTimeoutSec: 5,
-      },
-    ],
-  });
-
-  expect(registry.resolve().connectTimeoutSec).toBe(5);
-});
-
-it("an unknown profile names the configured profiles", ({ expect }) => {
-  const registry = createSshProfileRegistry({
-    defaultProfile: "athena",
-    profiles: [
-      {
-        name: "athena",
-        host: "athena.example",
-        port: 22,
-        user: "root",
-        hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
-        sudo: true,
-      },
-    ],
-  });
-
-  expect(() => registry.resolve("uranus")).toThrow(
-    /unknown SSH profile 'uranus'/,
-  );
-  expect(() => registry.resolve("uranus")).toThrow(/athena/);
-});
-
-it("a configuration without the default profile is rejected", ({ expect }) => {
-  expect(() =>
-    createSshProfileRegistry({
-      defaultProfile: "missing",
-      profiles: [
-        {
-          name: "athena",
-          host: "athena.example",
-          port: 22,
-          user: "root",
-          hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
-          sudo: true,
-        },
-      ],
-    }),
-  ).toThrow(/default SSH profile 'missing' is not configured/);
-});
-
-it("a duplicated profile name is rejected", ({ expect }) => {
-  const profile = {
-    name: "athena",
-    host: "athena.example",
-    port: 22,
-    user: "root",
-    hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
-    sudo: true,
-  };
-
-  expect(() =>
-    createSshProfileRegistry({
-      defaultProfile: "athena",
-      profiles: [profile, profile],
-    }),
-  ).toThrow(/duplicate SSH profile: athena/);
-});
-
-describe("configuration files", () => {
-  let directory: string;
-
-  beforeEach(() => {
-    directory = mkdtempSync(join(tmpdir(), "ssh-config-"));
-  });
-
-  afterEach(() => {
-    rmSync(directory, { recursive: true, force: true });
-  });
-
-  /** Write a configuration file in the test's temporary directory. */
-  function configFile(content: string): string {
-    const path = join(directory, "ssh.yaml");
-    writeFileSync(path, content, "utf8");
-    return path;
-  }
-
-  it("a malformed configuration file is rejected", ({ expect }) => {
-    const path = configFile(`
-defaultProfile: athena
-profiles:
-  - name: athena
-    host: athena.example
-    user: root
-    hostKeyFingerprint: not-a-fingerprint
-`);
-
-    expect(() => loadSshConfig(path)).toThrow(/invalid SSH configuration/);
-  });
-
-  it("a configuration file with an unknown field is rejected", ({ expect }) => {
-    const path = configFile(`${validConfig}
-unexpected: true
-`);
-
-    expect(() => loadSshConfig(path)).toThrow(/invalid SSH configuration/);
+  ["an unprivileged target", config.replace("sudo: true", "sudo: false")],
+  ["an invalid host key pin", config.replace("A".repeat(43), "bogus")],
+  ["a profile registry", "defaultProfile: athena\nprofiles: []\n"],
+])("rejects %s", (_reason, content) => {
+  withConfig(content, (path) => {
+    expect(() => loadSshConfig(path)).toThrow("invalid SSH configuration");
   });
 });

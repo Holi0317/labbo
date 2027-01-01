@@ -34,7 +34,7 @@ export const appPostgres = defineApp({
       spec: superuserSecret.spec,
     });
     const appliedContainer = await unit(scope, container);
-    await checkContainerHealth(scope, "postgres", container.spec.ssh);
+    await checkContainerHealth(scope, "postgres");
     const appliedRole = await scope.apply(postgresRole, role.key, {
       spec: role.spec,
     });

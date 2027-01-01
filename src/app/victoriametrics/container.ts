@@ -3,7 +3,6 @@ import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 export const container: SystemdUnitResource = {
   key: "victoriametrics.container",
   spec: {
-    ssh: "athena",
     state: "running",
     preventDestroy: true,
     content: `[Unit]

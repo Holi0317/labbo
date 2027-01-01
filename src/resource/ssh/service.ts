@@ -9,10 +9,9 @@ import {
 } from "../../secrets/store.ts";
 import { resolveSecretTemplate } from "../../template/render.ts";
 import {
-  SshProfileNameSchema,
-  sshProfileRegistry,
+  deploymentSshConfig,
+  type SshConfig,
   type SshProfile,
-  type SshProfileRegistry,
 } from "./profiles.ts";
 import { assertOk, SshStepSchema, type SshStepInput } from "./step.ts";
 import {
@@ -24,24 +23,14 @@ import {
 /**
  * SSH transport model.
  *
- * The model owns the connection profiles and the remote operations. Resource
- * models do not talk to an SSH client: they name a profile and call this
- * model, so every remote command is a durable, attributed invocation.
- *
- * The object key is the profile name and the spec names the profile as well:
- * the spec is what the model resolves, the key is the readable address of the
- * invocation (`Ssh/athena/exec`).
- *
- * The remote methods are shared handlers. They run concurrently for the same
- * profile, like the connection pool they use, and they never write object
- * state. `refresh` and `apply` own the key while they run.
+ * Every remote command runs in an attributed, durable invocation against the
+ * deployment's configured target. The object key is its configured name
+ * (`Ssh/athena/exec`). Remote methods are shared and do not write object state;
+ * `refresh` and `apply` own the key while they run.
  */
 
-/** Spec of the model: the name of the configured connection profile. */
-export const SshSpecSchema = z.strictObject({
-  /** Name of the configured connection profile. */
-  profile: SshProfileNameSchema,
-});
+/** SSH calls do not accept a target override. */
+export const SshSpecSchema = z.strictObject({});
 
 export type SshSpec = z.input<typeof SshSpecSchema>;
 
@@ -106,33 +95,35 @@ export interface SshTarget {
 /**
  * Build the SSH model and its target helper.
  *
- * The transport and the profile registry are injected so the model can be
- * exercised without a network and without the deployment configuration.
+ * The transport and configuration reader are injected for offline tests.
  */
 export function createSshModel(
   transport: SshTransport,
-  registry: SshProfileRegistry,
+  readConfig: () => SshConfig,
   secrets: Pick<SecretStore, "resolve"> = secretStore,
 ) {
-  /**
-   * Resolve the profile named by the spec.
-   *
-   * The resolution is journaled: the journal then records which host the
-   * command ran against, and a replay uses the recorded profile even when
-   * the configuration changed since.
-   */
+  function configured() {
+    try {
+      return readConfig();
+    } catch (error) {
+      throw new restate.TerminalError(
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+  }
+
+  // Journal the connection details so replay does not pick up new settings.
   const resolveProfile = async (
     ctx: restate.ObjectContext | restate.ObjectSharedContext,
-    name: string,
   ): Promise<SshProfile> => {
     return await ctx.run("resolve-profile", () => {
-      try {
-        return registry.resolve(name);
-      } catch (error) {
+      const { name, ...profile } = configured();
+      if (ctx.key !== name) {
         throw new restate.TerminalError(
-          error instanceof Error ? error.message : String(error),
+          "SSH object key is not the configured target",
         );
       }
+      return profile;
     });
   };
 
@@ -224,11 +215,11 @@ export function createSshModel(
     spec: SshSpecSchema,
     snapshotSpec: (spec) => ({ ...spec }),
     description:
-      "SSH transport: resolves a configured connection profile and runs remote commands.",
+      "SSH transport: runs remote commands on the deployment's configured target.",
 
     refresh: {
-      handler: async ({ ctx, spec }) => {
-        const profile = await resolveProfile(ctx, spec.profile);
+      handler: async ({ ctx }) => {
+        const profile = await resolveProfile(ctx);
         await ctx.run("probe", () => transport.probe(profile));
         return {
           converged: true,
@@ -243,8 +234,8 @@ export function createSshModel(
     },
 
     apply: {
-      handler: async ({ ctx, spec }): Promise<SshProbeResult> => {
-        const profile = await resolveProfile(ctx, spec.profile);
+      handler: async ({ ctx }): Promise<SshProbeResult> => {
+        const profile = await resolveProfile(ctx);
         await ctx.run("connect", () => transport.probe(profile));
         return {
           host: profile.host,
@@ -259,8 +250,8 @@ export function createSshModel(
       exec: {
         kind: "shared",
         args: SshStepSchema,
-        handler: async ({ ctx, spec, args }): Promise<SshExecResult> => {
-          const profile = await resolveProfile(ctx, spec.profile);
+        handler: async ({ ctx, args }): Promise<SshExecResult> => {
+          const profile = await resolveProfile(ctx);
           const result = await ctx.run("exec", () =>
             transport.exec(profile, args),
           );
@@ -272,8 +263,8 @@ export function createSshModel(
       pipeExec: {
         kind: "shared",
         args: SshPipeArgsSchema,
-        handler: async ({ ctx, spec, args }): Promise<SshExecResult> => {
-          const profile = await resolveProfile(ctx, spec.profile);
+        handler: async ({ ctx, args }): Promise<SshExecResult> => {
+          const profile = await resolveProfile(ctx);
           const result = await ctx.run("pipe-exec", () =>
             pipeExec(profile, args),
           );
@@ -285,45 +276,30 @@ export function createSshModel(
       writeFile: {
         kind: "shared",
         args: SshWriteFileArgsSchema,
-        handler: async ({ ctx, spec, args }): Promise<void> => {
-          const profile = await resolveProfile(ctx, spec.profile);
+        handler: async ({ ctx, args }): Promise<void> => {
+          const profile = await resolveProfile(ctx);
           await ctx.run("write-file", () => writeFile(profile, args));
         },
       },
     },
   });
 
-  /**
-   * Bind the model to a configured profile.
-   *
-   * The returned target carries the profile name; the model resolves the
-   * connection details when the call runs.
-   */
-  function sshTarget(ctx: restate.ObjectContext, profile?: string): SshTarget {
-    let name: string;
-    try {
-      name = profile ?? registry.defaultName();
-    } catch (error) {
-      throw new restate.TerminalError(
-        error instanceof Error ? error.message : String(error),
-      );
-    }
-    const client = ctx.objectClient(ssh, name);
+  function sshTarget(ctx: restate.ObjectContext): SshTarget {
+    const client = ctx.objectClient(ssh, configured().name);
     return {
-      exec: (args) => client.exec({ spec: { profile: name }, ...args }),
-      pipeExec: (args) => client.pipeExec({ spec: { profile: name }, ...args }),
-      writeFile: (args) =>
-        client.writeFile({ spec: { profile: name }, ...args }),
+      exec: (args) => client.exec({ spec: {}, ...args }),
+      pipeExec: (args) => client.pipeExec({ spec: {}, ...args }),
+      writeFile: (args) => client.writeFile({ spec: {}, ...args }),
     };
   }
 
   return { ssh, sshTarget };
 }
 
-const deployment = createSshModel(nodeSshTransport, sshProfileRegistry);
+const deployment = createSshModel(nodeSshTransport, deploymentSshConfig);
 
 /** The SSH model of this deployment. */
 export const ssh = deployment.ssh;
 
-/** Bind the SSH model to a configured profile. */
+/** Bind the SSH model to the deployment's sole target. */
 export const sshTarget = deployment.sshTarget;

@@ -7,7 +7,6 @@ import type { FileResource } from "../../resource/file/service.ts";
 export const alertContactPoints: FileResource = {
   key: "/etc/grafana/provisioning/alerting/contact-points.yaml",
   spec: {
-    ssh: "athena",
     owner: "65534",
     group: "65534",
     mode: "0600",

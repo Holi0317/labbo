@@ -3,7 +3,6 @@ import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 export const coredumpConfDir: SystemdUnitResource = {
   key: "coredump-conf-dir.service",
   spec: {
-    ssh: "athena",
     enabled: true,
     state: "running",
     preventDestroy: true,
@@ -24,7 +23,6 @@ WantedBy=multi-user.target
 export const journaldConfDir: SystemdUnitResource = {
   key: "journald-conf-dir.service",
   spec: {
-    ssh: "athena",
     enabled: true,
     state: "running",
     preventDestroy: true,
@@ -45,7 +43,6 @@ WantedBy=multi-user.target
 export const podmanConfDir: SystemdUnitResource = {
   key: "podman-conf-dir.service",
   spec: {
-    ssh: "athena",
     enabled: true,
     state: "running",
     preventDestroy: true,
@@ -66,7 +63,6 @@ WantedBy=multi-user.target
 export const podmanRegistriesDir: SystemdUnitResource = {
   key: "podman-registries-dir.service",
   spec: {
-    ssh: "athena",
     enabled: true,
     state: "running",
     preventDestroy: true,

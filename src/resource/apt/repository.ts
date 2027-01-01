@@ -8,7 +8,6 @@ import {
   identifyFile,
   removeFile,
 } from "../file/service.ts";
-import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget, type SshTarget } from "../ssh/service.ts";
 import { resolveSshPin } from "../ssh/target.ts";
 
@@ -23,9 +22,9 @@ import { resolveSshPin } from "../ssh/target.ts";
 const LIST_NAME_RE = /^[a-z0-9][a-z0-9._-]*$/;
 const SIGNING_PATH_RE =
   /^\/(?:etc\/apt\/keyrings|usr\/share\/keyrings)\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:gpg|asc)$/;
-/** Host and identity of the APT list file bound for removal. */
+/** List file incarnation bound for removal; the old SSH name is not a selector. */
 const CleanupSpecSchema = z.strictObject({
-  ssh: SshProfileNameSchema,
+  ssh: z.string().optional(),
   identity: FileIdentitySchema,
 });
 const HTTP_URL_RE = /^https:\/\/\S+$/;
@@ -63,8 +62,6 @@ const SuiteSchema = z
 
 /** Desired signed APT repository and its generated list entry. */
 export const AptRepositorySpecSchema = z.strictObject({
-  /** Name of the SSH connection profile. */
-  ssh: SshProfileNameSchema.optional(),
   /** Source file name this repository owns, under /etc/apt/sources.list.d. */
   name: z.string().min(1).max(100).regex(LIST_NAME_RE),
   /** Repository URIs; each pairs with every suite. */
@@ -178,10 +175,9 @@ function renderList(spec: AptRepositorySpec, codename: string): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** Desired state for the File writer on the same SSH profile. */
-function sourceSpec(spec: { ssh: string }, content: string) {
+/** Desired state for the File writer. */
+function sourceSpec(content: string) {
   return {
-    ssh: spec.ssh,
     content,
     owner: "0",
     group: "0",
@@ -222,11 +218,7 @@ export const aptRepository = defineModel({
         "APT repository key must match the source list name",
       );
     }
-    const target = await resolveSshPin(
-      ctx,
-      "resolve-apt-repository-target",
-      spec.ssh,
-    );
+    const target = await resolveSshPin(ctx, "resolve-apt-repository-target");
     return { ...spec, ...target };
   },
   snapshotSpec: ({ fingerprint: _fingerprint, ...spec }) => spec,
@@ -234,14 +226,13 @@ export const aptRepository = defineModel({
 
   refresh: {
     handler: async ({ ctx, spec }): Promise<AptRepositoryRefreshResult> => {
-      const target = sshTarget(ctx, spec.ssh);
+      const target = sshTarget(ctx);
       const codename = await readCodename(target);
       const desired = renderList(spec, codename);
       const list = await ctx.objectClient(file, listFilePath(spec)).refresh({
-        spec: sourceSpec(spec, desired),
+        spec: sourceSpec(desired),
       });
-      const keyringPresent =
-        (await identifyFile(ctx, spec.signedBy, spec)) !== null;
+      const keyringPresent = (await identifyFile(ctx, spec.signedBy)) !== null;
       return {
         converged: list.converged && keyringPresent,
         observed: {
@@ -261,7 +252,7 @@ export const aptRepository = defineModel({
       spec,
       managedBinding,
     }): Promise<AptRepositoryApplyResult> => {
-      const target = sshTarget(ctx, spec.ssh);
+      const target = sshTarget(ctx);
       const path = listFilePath(spec);
       const writer = ctx.objectClient(file, path);
       if (await writer.ownershipStatus()) {
@@ -274,7 +265,7 @@ export const aptRepository = defineModel({
       }
       // Inspect both paths before installing the key. File refuses symlinks,
       // nonregular files and hard links, including in its later source write.
-      const expectedIdentity = await identifyFile(ctx, path, spec);
+      const expectedIdentity = await identifyFile(ctx, path);
       if (
         managedBinding !== undefined &&
         expectedIdentity !== null &&
@@ -282,14 +273,14 @@ export const aptRepository = defineModel({
       ) {
         throw new TerminalError("APT source list incarnation changed");
       }
-      const keyring = await identifyFile(ctx, spec.signedBy, spec);
+      const keyring = await identifyFile(ctx, spec.signedBy);
       const codename = await readCodename(target);
       const desired = renderList(spec, codename);
       // Keep the existing key rotation behavior without recording ownership
       // of this potentially shared keyring.
       await installKeyring(target, spec, codename);
       const outcome = await writer.apply({
-        spec: sourceSpec(spec, desired),
+        spec: sourceSpec(desired),
         expectedIdentity,
       });
       const changed = outcome.changed || keyring === null;
@@ -315,24 +306,31 @@ export const aptRepository = defineModel({
     target: ({ fingerprint }) => fingerprint,
     destroySpec: CleanupSpecSchema,
     check: async ({ ctx, spec, destroySpec }) => {
-      const identity = await identifyFile(ctx, listFilePath(spec), spec);
+      const identity = await identifyFile(ctx, listFilePath(spec));
       if (identity !== null && identity !== destroySpec.identity) {
         throw new TerminalError("APT source list incarnation changed");
       }
     },
-    bind: ({ spec, applied, refreshed, previous }) =>
+    bind: ({ applied, refreshed, previous }) =>
       applied.listIdentity === refreshed.observed.listIdentity &&
       (applied.listCreated ||
         (previous.kind === "owned" &&
           previous.destroySpec.identity === applied.listPreviousIdentity))
         ? {
             kind: "owned",
-            destroySpec: { ssh: spec.ssh, identity: applied.listIdentity },
+            destroySpec: { identity: applied.listIdentity },
           }
         : { kind: "unknown" },
-    destroy: async ({ ctx, key, spec }) => {
+    destroy: async ({ ctx, key, target, spec }) => {
       if (!LIST_NAME_RE.test(key) || key.length > 100) {
         return { outcome: "blocked", reason: "invalid APT source list name" };
+      }
+      const { fingerprint } = await resolveSshPin(
+        ctx,
+        "resolve-apt-repository-target",
+      );
+      if (fingerprint !== target) {
+        return { outcome: "blocked", reason: "recorded SSH target changed" };
       }
       const path = sourcePath(key);
       if (await ctx.objectClient(file, path).ownershipStatus()) {

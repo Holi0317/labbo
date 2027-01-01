@@ -69,12 +69,8 @@ export async function showUnit(exec: UnitExec, service: string) {
   throw new Error(`could not confirm systemd state for ${service}`);
 }
 
-export function fileSpec(
-  spec: SystemdUnitSpec & { ssh: string },
-  content: string,
-) {
+export function fileSpec(spec: SystemdUnitSpec, content: string) {
   return {
-    ssh: spec.ssh,
     content,
     secretReferences: spec.secretReferences,
     mode: "0644",
@@ -86,9 +82,9 @@ export function fileSpec(
 export async function observeUnit(
   ctx: restate.ObjectContext,
   layout: ResolvedUnit,
-  spec: SystemdUnitSpec & { ssh: string },
+  spec: SystemdUnitSpec,
 ): Promise<UnitRefreshResult> {
-  const { exec } = sshTarget(ctx, spec.ssh);
+  const { exec } = sshTarget(ctx);
   const source =
     spec.content === undefined
       ? undefined

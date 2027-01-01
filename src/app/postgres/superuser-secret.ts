@@ -7,7 +7,6 @@ import type { PodmanSecretResource } from "../../resource/podman/secret.ts";
 export const superuserSecret: PodmanSecretResource = {
   key: "postgres-superuser",
   spec: {
-    ssh: "athena",
     preventDestroy: true,
     secretRef: "postgres/superuser",
   },

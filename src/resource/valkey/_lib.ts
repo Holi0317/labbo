@@ -2,14 +2,11 @@ import { TerminalError } from "@restatedev/restate-sdk";
 import * as z from "zod";
 import type { ExclusiveHandlerContext } from "../../runtime/model.ts";
 import * as zu from "../../zod-utils/index.ts";
-import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget } from "../ssh/service.ts";
 import { configuredSshProfile } from "../ssh/target.ts";
 
 /** Connection settings for managing ACLs over Valkey's container-local Unix socket. */
 export const ValkeyTargetSpecSchema = z.strictObject({
-  /** Name of the SSH connection profile. */
-  ssh: SshProfileNameSchema.optional(),
   /** Per-command timeout passed to the SSH model. */
   timeoutSeconds: z.number().int().positive().default(120),
   /** Name of the running Valkey container. */
@@ -22,23 +19,19 @@ export const ValkeyTargetSpecSchema = z.strictObject({
 const VALKEY_SOCKET = "/data/valkey.sock";
 
 export interface ResolvedValkeyTarget {
-  ssh: string;
   hostKeyFingerprint: string;
   podmanUser: string;
 }
 
 export async function resolveValkeyTarget(
   ctx: ExclusiveHandlerContext,
-  profile?: string,
 ): Promise<ResolvedValkeyTarget> {
   return await ctx.run("resolve-valkey-target", () => {
     try {
       const {
-        ssh,
         profile: { hostKeyFingerprint, user, sudo },
-      } = configuredSshProfile(profile);
+      } = configuredSshProfile();
       return {
-        ssh,
         hostKeyFingerprint,
         podmanUser: sudo ? "root" : user,
       };
@@ -61,7 +54,7 @@ type ValkeyTarget = ResolvedValkeyTarget & {
 export function valkeyUserIdentity(
   spec: ValkeyTarget & { userName: string },
 ): string {
-  // Aliases of the same SSH host and Podman store address the same instance.
+  // Preserve the ownership address independently of the SSH object's name.
   return JSON.stringify([
     spec.hostKeyFingerprint,
     spec.podmanUser,
@@ -218,7 +211,7 @@ export async function execAcl(
       ? ""
       : `\0{{secret:${distinctPassword ? "password" : "admin"}}}`;
   try {
-    const result = await sshTarget(ctx, target.ssh).pipeExec({
+    const result = await sshTarget(ctx).pipeExec({
       stdin: {
         text: `{{secret:admin}}${passwordInput}`,
         secretReferences: {

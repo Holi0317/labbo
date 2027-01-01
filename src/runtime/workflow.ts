@@ -69,7 +69,8 @@ export interface WorkflowScope {
     method: Method,
     ...args: CallArgs<ModelCalls<Handlers>[Method]>
   ): restate.RestatePromise<CallResult<ModelCalls<Handlers>[Method]>>;
-  ssh(profile?: string): SshTarget;
+  /** Access the deployment's SSH target. */
+  ssh(): SshTarget;
 }
 
 interface Address {
@@ -365,6 +366,7 @@ async function runOwned(
     address: Address;
     outcome: restate.RestatePromise<ManagedOutcome<unknown>>;
   }> = [];
+  let target: SshTarget | undefined;
   const scope: WorkflowScope = {
     apply<Name extends string, Handlers>(
       model: restate.VirtualObjectDefinition<Name, Handlers>,
@@ -412,7 +414,7 @@ async function runOwned(
       }
       return call(ctx, { model: model.name, key }, method, args[0] ?? null);
     },
-    ssh: (profile) => sshTarget(ctx, profile),
+    ssh: () => (target ??= sshTarget(ctx)),
   };
 
   let result;

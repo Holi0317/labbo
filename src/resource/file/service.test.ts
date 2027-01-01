@@ -337,7 +337,7 @@ it("file refresh records observation without mutating the remote file", async ({
     digest,
     metadata: { mode: "644", owner: "0", group: "0" },
   });
-  const spec: FileSpec = { ssh: "athena", content, owner: "0", group: "0" };
+  const spec: FileSpec = { content, owner: "0", group: "0" };
 
   const result = await routes.object.refresh(ctx, { spec });
   const readsBeforeStatus = remoteReads();
@@ -357,7 +357,7 @@ it("file apply failure persists a redacted spec and sanitized error", async ({
 }) => {
   const content = "credential=do-not-persist";
   const { ctx } = fakeContext({ writeError: true });
-  const spec: FileSpec = { ssh: "athena", content, owner: "0", group: "0" };
+  const spec: FileSpec = { content, owner: "0", group: "0" };
 
   await expect(() => routes.object.apply(ctx, { spec })).rejects.toThrow(
     /do-not-persist/,
@@ -387,7 +387,6 @@ it("file apply corrects metadata drift even when content matches", async ({
     metadata: { mode: "600", owner: "0", group: "0" },
   });
   const spec: FileSpec = {
-    ssh: "athena",
     content,
     mode: "0644",
     owner: "65534",

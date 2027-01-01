@@ -6,7 +6,6 @@ import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 export const container: SystemdUnitResource = {
   key: "httpbin.container",
   spec: {
-    ssh: "athena",
     state: "running",
     preventDestroy: false,
     content: `[Unit]

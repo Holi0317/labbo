@@ -2,7 +2,7 @@ import { TerminalError, type ObjectContext } from "@restatedev/restate-sdk";
 import * as z from "zod";
 import * as zu from "../../zod-utils/index.ts";
 import { systemdUnit, type UnitApplyResult } from "../systemd/unit.ts";
-import type { BoundBase, Exec } from "./deployment.ts";
+import type { Exec } from "./deployment.ts";
 import type { Inventory } from "./schema.ts";
 
 export function services(inventory: Inventory) {
@@ -228,7 +228,6 @@ export async function publishServe(
 /** Reassert the last committed list when tailscaled/Caddy starts on this host. */
 export async function installServeUnit(
   ctx: ObjectContext,
-  base: BoundBase,
   desired: Services,
 ): Promise<UnitApplyResult> {
   // In-flight removal is driven by the reconciler. In particular, do not stop
@@ -255,7 +254,6 @@ WantedBy=multi-user.target
 `;
   return await ctx.objectClient(systemdUnit, "tailscale-serve.service").apply({
     spec: {
-      ssh: base.ssh,
       enabled: true,
       state: "running",
       preventDestroy: true,

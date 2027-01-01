@@ -1,47 +1,28 @@
 import { spawnSync } from "node:child_process";
 import { userInfo } from "node:os";
 import type { ObjectContext } from "@restatedev/restate-sdk";
-import { afterEach, beforeEach, it, vi } from "vitest";
+import { it, vi } from "vitest";
 import { sha256 } from "../../common/checksum.ts";
 import { modelRoutes } from "../../runtime/model.ts";
 import { resolveSecretTemplate } from "../../template/render.ts";
-import {
-  createSshProfileRegistry,
-  sshProfileRegistry,
-} from "../ssh/profiles.ts";
+import { deploymentSshConfig } from "../ssh/profiles.ts";
 import type { SshPipeArgsInput } from "../ssh/service.ts";
 import { valkeyUser, type ValkeyUserSpecInput } from "./user.ts";
 
-const first = {
+const config = {
+  name: "cache",
   host: "cache.example",
+  port: 22,
   hostKeyFingerprint: `SHA256:${"A".repeat(43)}`,
   user: userInfo().username,
-  sudo: true,
+  // Run the ACL script locally without sudo.
+  sudo: false,
+  connectTimeoutSec: 30,
 };
-const registry = createSshProfileRegistry({
-  defaultProfile: "cache",
-  profiles: [
-    { ...first, name: "cache" },
-    { ...first, name: "alias", host: "cache-alias.example" },
-    { ...first, name: "other-store", user: `${first.user}-other` },
-    {
-      ...first,
-      name: "other-host",
-      hostKeyFingerprint: `SHA256:${"B".repeat(43)}`,
-    },
-  ],
-});
-beforeEach(() => {
-  vi.spyOn(sshProfileRegistry, "defaultName").mockImplementation(
-    registry.defaultName,
-  );
-  // Run the ACL script locally without sudo and distinguish stores by SSH user.
-  vi.spyOn(sshProfileRegistry, "resolve").mockImplementation((name) => ({
-    ...registry.resolve(name),
-    sudo: false,
-  }));
-});
-afterEach(() => vi.restoreAllMocks());
+vi.mock("../ssh/profiles.ts", async (importOriginal) => ({
+  ...(await importOriginal()),
+  deploymentSshConfig: vi.fn(() => config),
+}));
 
 const routes = modelRoutes(valkeyUser).object;
 const owner = "CacheWorkflow";
@@ -195,13 +176,20 @@ it("rejects conflicting owners, stale versions and retargeting before contacting
 }) => {
   const { ctx, commands } = fakeContext();
   const first = await routes.applyManaged(ctx, managedInput);
-  const matchingAlias = await routes.applyManaged(ctx, {
+  expect(first.claim.target).toBe(
+    JSON.stringify([
+      config.hostKeyFingerprint,
+      config.user,
+      "valkey",
+      "/data/valkey.sock",
+      spec.userName,
+    ]),
+  );
+  const reapplied = await routes.applyManaged(ctx, {
     ...managedInput,
     expectedVersion: first.claim.version,
-    input: { spec: { ...spec, ssh: "alias" } },
   });
-  expect(matchingAlias.claim.target).toBe(first.claim.target);
-  expect(matchingAlias.result.changed).toBe(false);
+  expect(reapplied.result.changed).toBe(false);
   expect(commands).not.toContain("SAVE");
   commands.length = 0;
 
@@ -209,7 +197,7 @@ it("rejects conflicting owners, stale versions and retargeting before contacting
     routes.applyManaged(ctx, {
       ...managedInput,
       owner: "OtherWorkflow",
-      expectedVersion: matchingAlias.claim.version,
+      expectedVersion: reapplied.claim.version,
     }),
   ).rejects.toThrow("resource is claimed");
   await expect(
@@ -221,16 +209,30 @@ it("rejects conflicting owners, stale versions and retargeting before contacting
   for (const changes of [
     { userName: "another-user" },
     { containerName: "another-cache" },
-    { ssh: "other-store" },
-    { ssh: "other-host" },
   ]) {
     await expect(
       routes.applyManaged(ctx, {
         ...managedInput,
-        expectedVersion: matchingAlias.claim.version,
+        expectedVersion: reapplied.claim.version,
         input: { spec: { ...spec, ...changes } },
       }),
     ).rejects.toThrow("resource target does not match");
+  }
+  for (const changedConfig of [
+    { ...config, user: `${config.user}-other` },
+    { ...config, hostKeyFingerprint: `SHA256:${"B".repeat(43)}` },
+  ]) {
+    await vi.mocked(deploymentSshConfig).withImplementation(
+      () => changedConfig,
+      async () => {
+        await expect(
+          routes.applyManaged(ctx, {
+            ...managedInput,
+            expectedVersion: reapplied.claim.version,
+          }),
+        ).rejects.toThrow("resource target does not match");
+      },
+    );
   }
   await expect(routes.apply(ctx, { spec })).rejects.toThrow(
     "resource is claimed",
@@ -239,7 +241,7 @@ it("rejects conflicting owners, stale versions and retargeting before contacting
     routes.destroy(ctx, { spec, allowDestroy: true }),
   ).rejects.toThrow("resource is claimed");
   expect(commands).toEqual([]);
-  expect(await routes.ownershipStatus(ctx)).toEqual(matchingAlias.claim);
+  expect(await routes.ownershipStatus(ctx)).toEqual(reapplied.claim);
 });
 
 it("saves a created user without granting permission to delete or forget it", async ({

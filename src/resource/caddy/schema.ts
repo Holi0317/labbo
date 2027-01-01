@@ -348,21 +348,9 @@ export const DynamicDnsSchema = z
     "must configure at least one DNS zone",
   );
 
-/** Shared CLI arguments for the site inventory and dynamic DNS settings. */
-const GlobalArgumentsSchema = z.strictObject({
-  inventory: InventorySchema.default({ sites: [] }),
+/** Shared ingress configuration on the configured SSH target. */
+export const CaddyConfigSpecSchema = z.strictObject({
   dynamicDns: DynamicDnsSchema.optional(),
-});
-
-/** Fleet and host selectors for a remote Caddy target. */
-export const RemoteSchema = z.strictObject({
-  fleet: z.string().min(1),
-  host: z.string().min(1),
-});
-
-/** Shared CLI arguments for rendering and deploying Caddy configuration. */
-export const ConfigGlobalArgumentsSchema = GlobalArgumentsSchema.extend({
-  remote: RemoteSchema.optional(),
   configDirectory: z
     .string()
     .min(1)
@@ -377,13 +365,4 @@ export const ConfigGlobalArgumentsSchema = GlobalArgumentsSchema.extend({
     .regex(/\S+/, "must not contain whitespace")
     .default("localhost/caddy-cloudflare-ddns:2.11.4"),
   serviceName: IdentifierSchema.default("caddy.service"),
-  timeoutSeconds: z.number().int().positive().default(300),
 });
-
-/** CLI arguments identifying the configuration to validate. */
-export const ValidateArgumentsSchema = ConfigGlobalArgumentsSchema.extend({
-  configName: z.string().min(1).default("current"),
-});
-
-/** CLI arguments for applying a named configuration. */
-export const ApplyArgumentsSchema = ValidateArgumentsSchema;

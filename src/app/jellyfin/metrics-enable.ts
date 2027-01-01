@@ -7,7 +7,6 @@ import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 export const metricsEnable: SystemdUnitResource = {
   key: "jellyfin-metrics-enable.service",
   spec: {
-    ssh: "athena",
     enabled: true,
     state: "running",
     preventDestroy: true,

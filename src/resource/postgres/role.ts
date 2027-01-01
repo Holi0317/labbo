@@ -3,7 +3,6 @@ import * as z from "zod";
 import { defineModel, modelErrorMessage } from "../../runtime/model.ts";
 import { withSecret } from "../../secrets/restate.ts";
 import { SecretRefSchema } from "../../secrets/store.ts";
-import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import {
   execPsql,
   pgIdent,
@@ -103,7 +102,8 @@ type RoleRow = NonNullable<RoleCatalog["row"]>;
 
 /** Location and identity of the role eligible for managed cleanup. */
 const RoleDestroySpecSchema = z.strictObject({
-  ssh: SshProfileNameSchema,
+  /** Legacy SSH profile name; never used to choose a target. */
+  ssh: z.string().min(1),
   containerName: z.string().min(1),
   roleName: RoleNameSchema,
   identity: PostgresIdentitySchema,
@@ -261,11 +261,12 @@ export const postgresRole = defineModel({
   spec: PostgresRoleSpecSchema,
   resolveSpec: async (ctx, spec): Promise<PreparedPostgresRoleSpec> => ({
     ...spec,
-    ...(await resolvePostgresTarget(ctx, spec.ssh)),
+    ...(await resolvePostgresTarget(ctx)),
   }),
   snapshotSpec: ({
     fingerprint: _fingerprint,
     podmanUser: _podmanUser,
+    sshName: _sshName,
     ...spec
   }) => spec,
   snapshotError: (error, spec) => modelErrorMessage(error, [spec.secretRef]),
@@ -343,7 +344,8 @@ export const postgresRole = defineModel({
       return {
         kind: "owned",
         destroySpec: {
-          ssh: spec.ssh,
+          ssh:
+            previous.kind === "owned" ? previous.destroySpec.ssh : spec.sshName,
           containerName: spec.containerName,
           roleName: spec.roleName,
           identity,
@@ -369,7 +371,7 @@ export const postgresRole = defineModel({
           "The bootstrap postgres role cannot be destroyed",
         );
       }
-      const target = await resolvePostgresTarget(ctx, spec.ssh);
+      const target = await resolvePostgresTarget(ctx);
       await execPsql(
         ctx,
         { ...spec, ...target },

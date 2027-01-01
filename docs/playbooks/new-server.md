@@ -51,8 +51,9 @@ ssh-keyscan -t ed25519 "$host" | ssh-keygen -lf -
 Verify the fingerprint independently before trusting it (for example, scan
 the new node's tailnet IP from another trusted tailnet machine). The public
 OpenSSH daemon may use a different key. Update `host` and `hostKeyFingerprint`
-under `athena` in [config/ssh.yaml](../../config/ssh.yaml); keep the profile
-name because resources select it explicitly. Test access:
+in [config/ssh.yaml](../../config/ssh.yaml). Keep `name` to preserve the
+`Ssh/athena` object address. Existing ownership claims still refer to the
+old host identity; changing the pin does not move the claims. Test access:
 
 ```sh
 ssh "hollis.wu@$host" 'sudo -n python3 --version'

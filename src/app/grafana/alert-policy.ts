@@ -3,7 +3,6 @@ import type { FileResource } from "../../resource/file/service.ts";
 export const alertPolicy: FileResource = {
   key: "/etc/grafana/provisioning/alerting/policies.yaml",
   spec: {
-    ssh: "athena",
     owner: "0",
     group: "0",
     mode: "0644",

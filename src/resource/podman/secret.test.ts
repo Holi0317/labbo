@@ -24,7 +24,7 @@ const cid = "a".repeat(64);
 const pid = "b".repeat(64);
 const privateValue = "fixture-plaintext-do-not-log";
 const routes = modelRoutes(podmanSecret).object;
-const spec: PodmanSecretSpecInput = { ssh: "athena", secretRef: secret };
+const spec: PodmanSecretSpecInput = { secretRef: secret };
 const owner = "TestWorkflow";
 const directories: string[] = [];
 

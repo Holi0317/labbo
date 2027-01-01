@@ -6,7 +6,6 @@ import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 export const imageBuild: SystemdUnitResource = {
   key: "caddy-cloudflare-ddns.build",
   spec: {
-    ssh: "athena",
     preventDestroy: true,
     content: `[Unit]
 Description=Build Caddy with Cloudflare DNS and Dynamic DNS modules
@@ -29,7 +28,6 @@ WantedBy=multi-user.target
 export const containerfile: FileResource = {
   key: "/srv/persistent/caddy/build/Containerfile",
   spec: {
-    ssh: "athena",
     mode: "0644",
     owner: "0",
     group: "0",

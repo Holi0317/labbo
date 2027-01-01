@@ -3,7 +3,6 @@ import type { FileResource } from "../../resource/file/service.ts";
 export const aptAutoclean: FileResource = {
   key: "/etc/apt/apt.conf.d/99-autoclean",
   spec: {
-    ssh: "athena",
     owner: "0",
     group: "0",
     mode: "0644",
@@ -14,7 +13,6 @@ export const aptAutoclean: FileResource = {
 export const journaldSize: FileResource = {
   key: "/etc/systemd/journald.conf.d/99-size-limit.conf",
   spec: {
-    ssh: "athena",
     owner: "0",
     group: "0",
     mode: "0644",
@@ -28,7 +26,6 @@ RuntimeMaxUse=64M
 export const coredumpLimit: FileResource = {
   key: "/etc/systemd/coredump.conf.d/99-limit.conf",
   spec: {
-    ssh: "athena",
     owner: "0",
     group: "0",
     mode: "0644",
@@ -42,7 +39,6 @@ MaxUse=1G
 export const podmanJournaldLogging: FileResource = {
   key: "/etc/containers/containers.conf.d/99-journald-logging.conf",
   spec: {
-    ssh: "athena",
     owner: "0",
     group: "0",
     mode: "0644",
@@ -57,7 +53,6 @@ log_driver="journald"
 export const podmanRegistries: FileResource = {
   key: "/etc/containers/registries.conf.d/99-mirror-gcr.conf",
   spec: {
-    ssh: "athena",
     owner: "0",
     group: "0",
     mode: "0644",

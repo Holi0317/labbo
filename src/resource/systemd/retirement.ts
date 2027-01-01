@@ -6,7 +6,6 @@ import {
   identifyFile,
   removeFile,
 } from "../file/service.ts";
-import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget } from "../ssh/service.ts";
 import {
   LinkSchema,
@@ -25,7 +24,8 @@ import { showUnit } from "./observation.ts";
 
 /** Artifacts bound for retirement, without unit contents or secret references. */
 export const UnitDestroySpecSchema = LayoutSchema.extend({
-  ssh: SshProfileNameSchema,
+  /** Read older bindings without using their SSH name as a selector. */
+  ssh: z.string().optional(),
   identity: FileIdentitySchema,
   links: z.array(LinkSchema),
   network: NetworkProofSchema.optional(),
@@ -53,7 +53,6 @@ export function unsupportedRetirement(
 export async function retireUnit(
   ctx: restate.ObjectContext,
   unit: ResolvedUnit,
-  target: { ssh: string },
   artifacts: Pick<UnitArtifacts, "links" | "network"> & {
     identity: string | null;
   },
@@ -70,11 +69,11 @@ export async function retireUnit(
       reason: "no verified Podman network incarnation was bound",
     };
   }
-  const current = await identifyFile(ctx, source, target);
+  const current = await identifyFile(ctx, source);
   if (current !== null && current !== identity) {
     return { outcome: "blocked", reason: "unit source incarnation changed" };
   }
-  const { exec } = sshTarget(ctx, target.ssh);
+  const { exec } = sshTarget(ctx);
   const running = await showUnit(exec, service);
   if (running && (running.id !== service || running.fragment !== fragment)) {
     return {
@@ -140,10 +139,7 @@ export async function retireUnit(
     throw new Error(`could not verify that ${service} was disabled`);
   }
   if (identity !== null) {
-    const result = await removeFile(ctx, source, {
-      ssh: target.ssh,
-      identity,
-    });
+    const result = await removeFile(ctx, source, { identity });
     if (result.outcome === "blocked") {
       if (removedNetwork) {
         throw new Error(`Podman network removed, but ${result.reason}`);
@@ -154,7 +150,7 @@ export async function retireUnit(
   await exec({ run: { argv: ["systemctl", "daemon-reload"] } });
   if (
     (await showUnit(exec, service)) !== null ||
-    (await identifyFile(ctx, source, target)) !== null ||
+    (await identifyFile(ctx, source)) !== null ||
     (await readLinks(exec, unit)).length !== 0
   ) {
     throw new Error(`could not verify retirement of ${service}`);

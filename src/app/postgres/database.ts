@@ -7,7 +7,6 @@ import type { PostgresDatabaseResource } from "../../resource/postgres/database.
 export const database: PostgresDatabaseResource = {
   key: "postgres.database",
   spec: {
-    ssh: "athena",
     containerName: "postgres",
     database: "postgres",
     ownerRole: "postgres",

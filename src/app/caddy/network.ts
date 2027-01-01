@@ -3,7 +3,6 @@ import type { SystemdUnitResource } from "../../resource/systemd/unit.ts";
 export const network: SystemdUnitResource = {
   key: "ingress.network",
   spec: {
-    ssh: "athena",
     state: "running",
     preventDestroy: true,
     content: `[Network]

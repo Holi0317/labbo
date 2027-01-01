@@ -6,7 +6,6 @@ export const oidcSecretRef = "jellyfin/oidc-client-secret";
 export const oidcSecret: PodmanSecretResource = {
   key: "jellyfin-oidc-client-secret",
   spec: {
-    ssh: "athena",
     preventDestroy: true,
     secretRef: oidcSecretRef,
   },

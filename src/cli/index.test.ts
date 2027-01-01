@@ -30,7 +30,7 @@ it("model invocation encodes path keys and sends the supplied JSON", async ({
     return new Response('{"converged":true}', { status: 200 });
   };
   const io = dependencies(fetcher);
-  const input = { spec: { content: "unit content", ssh: "athena" } };
+  const input = { spec: { content: "unit content" } };
 
   const code = await runCli(
     [
@@ -53,6 +53,20 @@ it("model invocation encodes path keys and sends the supplied JSON", async ({
   expect(JSON.parse(String(requests[0]?.init?.body))).toEqual(input);
   expect(JSON.parse(io.stdout.join(""))).toEqual({ converged: true });
   expect(io.stderr).toEqual([]);
+});
+
+it("invokes SSH at its configured key with an empty spec", async () => {
+  const fetcher = vi.fn<typeof fetch>(async () => new Response("{}"));
+  const io = dependencies(fetcher);
+  const code = await runCli(
+    ["model", "Ssh", "athena", "refresh", "--input", '{"spec":{}}'],
+    io.overrides,
+  );
+
+  expect(code).toBe(0);
+  const [url, request] = fetcher.mock.calls[0];
+  expect(String(url)).toMatch(/\/restate\/call\/Ssh\/athena\/refresh$/);
+  expect(JSON.parse(String(request?.body))).toEqual({ spec: {} });
 });
 
 it("app applies are sent asynchronously with an idempotency key", async ({

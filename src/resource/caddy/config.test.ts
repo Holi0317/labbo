@@ -165,6 +165,7 @@ function fakeContext(systemctlOutput?: string) {
   } as unknown as restate.ObjectContext;
   return {
     ctx,
+    state,
     files,
     commands,
     bindings,
@@ -194,6 +195,24 @@ it.for([
     routes.apply(ctx, { spec: { configDirectory: directory } }),
   ).rejects.toThrow(/Could not verify the state/);
 });
+
+it.for([{ ssh: "retired-target" }, { fingerprint: "SHA256:retired-host" }])(
+  "blocks remote edits for a different committed ingress target (%j)",
+  async (differentTarget, { expect }) => {
+    const host = fakeContext();
+    await boot(host);
+    const committed = host.state.get("ingress/current") as { base: object };
+    host.state.set("ingress/current", {
+      ...committed,
+      base: { ...committed.base, ...differentTarget },
+    });
+    host.commands.length = 0;
+    await expect(
+      routes.upsertSite(host.ctx, { site: alpha, incarnation: one }),
+    ).rejects.toThrow(/ingress target or artifact paths changed/);
+    expect(host.commands).toEqual([]);
+  },
+);
 
 it("does not seed app sites on a fresh deployment; removing one preserves the other", async ({
   expect,

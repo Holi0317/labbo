@@ -9,7 +9,6 @@ import {
   parseUnblockedResult,
   RemoteRemovalResultSchema,
 } from "../remote-result.ts";
-import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget } from "../ssh/service.ts";
 import type { SshStepInput } from "../ssh/step.ts";
 import { resolveSshPin } from "../ssh/target.ts";
@@ -32,9 +31,9 @@ const SecretIdSchema = z.string().regex(/^[0-9a-f]{25}$/);
 const StoreSchema = z.string().regex(/^\d+:\/[^\r\n]*$/);
 /** Persisted target tuple: SSH host fingerprint and Podman store identity. */
 const TargetSchema = z.tuple([z.string().min(1), StoreSchema]);
-/** Profile and secret ID needed to remove the bound incarnation. */
+/** Secret ID bound for removal; the old SSH name is not a selector. */
 const BindingSchema = z.strictObject({
-  ssh: SshProfileNameSchema,
+  ssh: z.string().optional(),
   secretId: SecretIdSchema,
 });
 /** Store identity and the matching secret ID, if present. */
@@ -68,8 +67,8 @@ function operation(
   };
 }
 
-async function probe(ctx: ObjectContext, key: string, ssh: string) {
-  const result = await sshTarget(ctx, ssh).exec(operation(key, "probe"));
+async function probe(ctx: ObjectContext, key: string) {
+  const result = await sshTarget(ctx).exec(operation(key, "probe"));
   if (result.exitCode !== 0) {
     throw new Error(`Podman secret probe failed: ${result.stderr.trim()}`);
   }
@@ -79,12 +78,9 @@ async function probe(ctx: ObjectContext, key: string, ssh: string) {
 async function remove(
   ctx: ObjectContext,
   key: string,
-  ssh: string,
   binding: z.output<typeof ProbeSchema>,
 ): Promise<DestroyResult> {
-  const result = await sshTarget(ctx, ssh).exec(
-    operation(key, "destroy", binding),
-  );
+  const result = await sshTarget(ctx).exec(operation(key, "destroy", binding));
   if (result.exitCode !== 0) {
     throw new Error(`Podman secret removal failed: ${result.stderr.trim()}`);
   }
@@ -94,8 +90,6 @@ async function remove(
 /** Desired Podman secret sourced from a logical secret reference. */
 export const PodmanSecretSpecSchema = z.strictObject({
   secretRef: SecretRefSchema,
-  /** Name of the SSH connection profile. */
-  ssh: SshProfileNameSchema.optional(),
   // The value is recoverable from the secret store.
   preventDestroy: z.boolean().default(false),
 });
@@ -122,21 +116,16 @@ export const podmanSecret = defineModel({
   keySchema: z.string(),
   spec: PodmanSecretSpecSchema,
   resolveSpec: async (ctx, spec, key) => {
-    const target = await resolveSshPin(
-      ctx,
-      "resolve-podman-secret-host",
-      spec.ssh,
-    );
+    const target = await resolveSshPin(ctx, "resolve-podman-secret-host");
     return {
       ...spec,
       ...target,
-      before: await probe(ctx, key, target.ssh),
+      before: await probe(ctx, key),
     };
   },
   // Only the logical reference is stored; its resolved value never is.
-  snapshotSpec: ({ secretRef, ssh, preventDestroy }) => ({
+  snapshotSpec: ({ secretRef, preventDestroy }) => ({
     secretRef,
-    ssh,
     preventDestroy,
   }),
   snapshotError: (error, spec) => modelErrorMessage(error, [spec.secretRef]),
@@ -144,7 +133,7 @@ export const podmanSecret = defineModel({
   refresh: {
     handler: async ({ ctx, key, spec }): Promise<PodmanSecretRefreshResult> => {
       await verifySecretRef(ctx, spec.secretRef);
-      const observed = await probe(ctx, key, spec.ssh);
+      const observed = await probe(ctx, key);
       if (observed.store !== spec.before.store) {
         throw new TerminalError("Podman secret store changed during refresh");
       }
@@ -164,7 +153,7 @@ export const podmanSecret = defineModel({
     handler: async ({ ctx, key, spec }): Promise<PodmanSecretApplyResult> => {
       // Resolve and pipe inside the SSH activity. The remote script never
       // projects stdin or raw Podman output.
-      const result = await sshTarget(ctx, spec.ssh).pipeExec({
+      const result = await sshTarget(ctx).pipeExec({
         ...operation(key, "apply", spec.before),
         stdin: { secretRef: spec.secretRef, stripNewlines: true },
       });
@@ -187,17 +176,24 @@ export const podmanSecret = defineModel({
         throw new TerminalError("Podman secret incarnation changed");
       }
     },
-    bind: ({ spec, applied, refreshed, previous }) =>
+    bind: ({ applied, refreshed, previous }) =>
       applied.secretId === refreshed.observed.secretId &&
       (applied.created || previous.kind === "owned")
         ? {
             kind: "owned",
-            destroySpec: { ssh: spec.ssh, secretId: applied.secretId },
+            destroySpec: { secretId: applied.secretId },
           }
         : { kind: "unknown" },
-    destroy: ({ ctx, key, target, spec }) => {
-      const [, store] = TargetSchema.parse(JSON.parse(target));
-      return remove(ctx, key, spec.ssh, {
+    destroy: async ({ ctx, key, target, spec }) => {
+      const [storedFingerprint, store] = TargetSchema.parse(JSON.parse(target));
+      const { fingerprint } = await resolveSshPin(
+        ctx,
+        "resolve-podman-secret-host",
+      );
+      if (fingerprint !== storedFingerprint) {
+        return { outcome: "blocked", reason: "recorded SSH target changed" };
+      }
+      return remove(ctx, key, {
         store,
         secretId: spec.secretId,
       });
@@ -206,7 +202,7 @@ export const podmanSecret = defineModel({
 
   destroy: {
     handler: async ({ ctx, key, spec }): Promise<{ destroyed: boolean }> => {
-      const result = await remove(ctx, key, spec.ssh, spec.before);
+      const result = await remove(ctx, key, spec.before);
       if (result.outcome === "blocked") {
         throw new TerminalError(
           `cannot destroy Podman secret ${key}: ${result.reason}`,

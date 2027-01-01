@@ -4,7 +4,6 @@ import { sha256 } from "../../common/checksum.ts";
 import { defineModel, modelErrorMessage } from "../../runtime/model.ts";
 import { SecretReferencesSchema } from "../../secrets/store.ts";
 import { file, identifyFile } from "../file/service.ts";
-import { SshProfileNameSchema } from "../ssh/profiles.ts";
 import { sshTarget } from "../ssh/service.ts";
 import { resolveSshPin } from "../ssh/target.ts";
 import {
@@ -45,8 +44,6 @@ export const SystemdUnitSpecSchema = z.strictObject({
    * Secrets for templating in content. See docs/design/secret-store.md.
    */
   secretReferences: SecretReferencesSchema.optional(),
-  /** Name of the SSH connection profile. */
-  ssh: SshProfileNameSchema.optional(),
   /**
    * Boot enablement for native units; undefined leaves it unmanaged.
    *
@@ -137,7 +134,7 @@ export const systemdUnit = defineModel({
   spec: SystemdUnitSpecSchema,
   resolveSpec: async (ctx, spec) => ({
     ...spec,
-    ...(await resolveSshPin(ctx, "resolve-unit-target", spec.ssh)),
+    ...(await resolveSshPin(ctx, "resolve-unit-target")),
   }),
   snapshotSpec: (spec) => {
     const { content, fingerprint: _fingerprint, ...safeSpec } = spec;
@@ -165,7 +162,7 @@ export const systemdUnit = defineModel({
     }): Promise<UnitApplyResult> => {
       const { action, force } = args;
       const layout = resolveUnit(key);
-      const { exec } = sshTarget(ctx, spec.ssh);
+      const { exec } = sshTarget(ctx);
       const previous =
         managedBinding === undefined
           ? undefined
@@ -279,7 +276,6 @@ export const systemdUnit = defineModel({
             source: layout.source,
             service: layout.service,
             fragment: layout.fragment,
-            ssh: spec.ssh,
             identity: written.identity,
             created: written.created,
             links,
@@ -313,7 +309,7 @@ export const systemdUnit = defineModel({
       if (identity !== null && !observed.converged) {
         throw new TerminalError("unit source does not match the declared file");
       }
-      const result = await retireUnit(ctx, layout, spec, {
+      const result = await retireUnit(ctx, layout, {
         identity,
         links: [],
       });
@@ -340,11 +336,11 @@ export const systemdUnit = defineModel({
       ) {
         throw new TerminalError("unit source or service mapping changed");
       }
-      const identity = await identifyFile(ctx, layout.source, spec);
+      const identity = await identifyFile(ctx, layout.source);
       if (identity !== null && identity !== destroySpec.identity) {
         throw new TerminalError("unit source incarnation changed");
       }
-      const { exec } = sshTarget(ctx, spec.ssh);
+      const { exec } = sshTarget(ctx);
       if (destroySpec.network) {
         requireNetworkCheck(
           await networkOperation(
@@ -407,7 +403,12 @@ export const systemdUnit = defineModel({
         destroySpec: { ...artifacts, links: [...links.values()] },
       };
     },
-    destroy: ({ ctx, key, spec }) =>
-      retireUnit(ctx, resolveUnit(key), spec, spec),
+    destroy: async ({ ctx, key, target, spec }) => {
+      const { fingerprint } = await resolveSshPin(ctx, "resolve-unit-target");
+      if (fingerprint !== target) {
+        return { outcome: "blocked", reason: "recorded SSH target changed" };
+      }
+      return retireUnit(ctx, resolveUnit(key), spec);
+    },
   },
 });
